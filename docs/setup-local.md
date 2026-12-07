@@ -3,7 +3,7 @@
 There are two ways to run Sylou on your own computer, both with Docker:
 
 - [**Sylou Local**](#sylou-local) is the whole of Sylou, packaged for one person on one computer: ready-made images, and a handful of commands to set it up, back it up and keep it updated.
-- The [**developer setup**](#developer-setup) runs Supabase's local stack alongside `npm run dev`, for working on Sylou's code. It isn't meant for real writing.
+- The [**developer setup**](#developer-setup) runs Supabase's local stack alongside `npm run dev`. It's useful when working on Sylou's code, but it isn't meant for real writing.
 
 ---
 
@@ -11,20 +11,19 @@ There are two ways to run Sylou on your own computer, both with Docker:
 
 ### What to expect
 
-Sylou Local is for one person, on one computer: it answers at http://localhost:8080, and only this computer can reach it.
+Sylou Local is for one person on one computer: it answers at http://localhost:8080, accessible only for that computer.
 
-Your writing stays in Docker on your computer. It only leaves it for the AI providers whose keys you add, and for web search when you turn it on. With models running on your computer, it doesn't have to leave at all.
+Your writing stays in Docker on your computer. When using some of Sylou's functionalities (Ask, Propose, FLOW analysis), it reaches the AI model that you have selected in the settings: either a local model (through Ollama) or an API model that you have set-up. To note: the FLOW analysis is a demanding request that currently only works with recommended API models (local models to be further tested).
 
 A few things work a little differently from a hosted Sylou:
 
 - There's no email: the links to set or reset a password are printed by the commands instead.
-- Share links, and the QR codes on badges, only open on this computer.
-- As you're the operator of your own install, the reports you make with it are self-attested ([TRANSPARENCY.md](../TRANSPARENCY.md), §7).
+- Share links, and the QR codes on badges, only open on your computer.
 
 ### What you'll need
 
 - **Windows 11 with Docker Desktop**, or **Linux with Docker Engine** 28.3.3 or later. macOS isn't supported yet: it may well work, but it hasn't been tested.
-- About 1 GB to download, 5 GB of disk space and 2 GB of free memory.
+- About 1 GB to download + 5 GB of disk space, and 2 GB of free RAM when using Sylou.
 - An API key from at least one AI provider (Mistral, Anthropic or DeepSeek), or models running in [Ollama](https://ollama.com) on your computer (not yet on Linux). The FLOW analysis always runs on a cloud model.
 
 Docker Desktop is free for personal use, education, non-commercial open source and small businesses (under 250 employees and $10 million in revenue); larger organisations need a [paid subscription](https://docs.docker.com/subscription/desktop-license/).
@@ -108,14 +107,14 @@ To add an API key, paste it on its own into its file, then run `sylou start`:
 
 Sylou can use models running on your computer through [Ollama](https://ollama.com), for chat, Ask and Propose, editor actions and document summaries (not yet on Linux). They're smaller than cloud models, so expect simpler answers.
 
-1. In Ollama, pull a model: `ollama pull mistral-nemo`.
-2. Run `sylou models mistral-nemo`. It makes a copy of the model with the largest window your graphics card can run, which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
-3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste that line (for several models, separate them with commas).
+1. Once Ollama installed, run the following command: `ollama pull <model-name>`.
+2. In your `sylou-local` folder, run `sylou models <model-name>`. It makes a copy of the model with the largest window your graphics card can run, which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
+3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste the line mentioned above in step 2 (for several models, separate them with commas).
 4. Run `sylou start`. Your models now appear first in the chat model picker, in Settings.
 
 Ollama has no password, so keep it listening on your computer only, as it does by default: don't set `OLLAMA_HOST=0.0.0.0`, or expose it to the network. It's also worth setting `OLLAMA_NO_CLOUD=1` as an environment variable for your account, then restarting Ollama, so that a mistyped model name never ends up on Ollama's cloud ([how to set it](https://docs.ollama.com/faq)).
 
-**Local-only mode.** For the strictest privacy, `sylou local-only on` cuts every part of Sylou that holds or reads your writing off from the internet: the only route left leads to Ollama, on your computer. Cloud models, FLOW and web search then tell you they're unavailable. One small container keeps a network with a way out, because Docker needs one to publish port 8080; it only passes bytes along to Sylou, and reads none of them. `sylou local-only off` brings the cloud back.
+**Local-only mode.** For the strictest privacy, `sylou local-only on` leaves only one route used by Ollama, on your computer. Cloud/API models, FLOW and web search then tell you they're unavailable. One small container keeps a network with a way out, because Docker needs one to publish port 8080; it only passes bytes along to Sylou, and reads none of them. `sylou local-only off` brings the cloud back.
 
 ### Backups
 
@@ -132,8 +131,6 @@ To restore a backup, on this computer or a new one:
 1. If the install already has accounts, back up anything you want to keep, then run `sylou remove`: a backup only goes into an install without accounts.
 2. Run `sylou setup` without an email address.
 3. Run `sylou restore` with the backup's folder, for example `sylou restore D:\sylou-backups\sylou-2026-11-17-0930`.
-
-Everyone then signs in again (on a new computer, add your API keys again too). It's safest to restore a backup with the release that made it, then update, so keep the previous release's zip until an update has worked.
 
 ### Updates
 
@@ -154,7 +151,6 @@ Each release's notes say what changed, and when an update includes a security fi
 ### Staying safe
 
 - Sylou Local is meant for one person per computer: anyone with an account on the same computer can reach its sign-in page.
-- Turn on disk encryption (BitLocker on Windows, LUKS on Linux): without it, whoever holds the computer can read your writing and your secrets.
 - Keep Docker, your system and Sylou up to date.
 - Nothing watches over your install in the background, so run `sylou doctor` now and then.
 - If you find a security issue, please report it privately: see [SECURITY.md](../SECURITY.md).
@@ -220,10 +216,10 @@ Run the whole Sylou stack on your computer, for development and testing. The dat
    ```
    ALLOWED_ORIGIN=http://localhost:8080
    SYLOU_INSTANCE_LABEL=local
-   MISTRAL_API_KEY=your-key
+   MISTRAL_API_KEY=your-key and/or ANTHROPIC_API_KEY=your-key
    ```
 
-   Add `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY` for those models, and `OLLAMA_URL` and `OLLAMA_MODELS` for models in Ollama (the file explains both). The functions read this file when the stack starts: after a change, run `supabase stop`, then `supabase start`.
+   Add `OLLAMA_URL` and `OLLAMA_MODELS` for models in Ollama (the file explains both). The functions read this file when the stack starts: after a change, run `supabase stop`, then `supabase start`.
 
 3. **Point the app at the stack.** Run `supabase status` and create `.env.local` in the repository folder:
 
