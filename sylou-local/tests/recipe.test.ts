@@ -360,8 +360,9 @@ Deno.test("the start order is the one that was measured", () => {
   assertEquals(dependsOn("auth").db?.condition, "service_healthy");
   assertEquals(dependsOn("rest").db?.condition, "service_healthy");
   assertEquals(dependsOn("storage").db?.condition, "service_healthy");
-  // Storage needs the data API started before it (A0).
-  assertEquals(dependsOn("storage").rest?.condition, "service_started");
+  // Storage reads nothing from the data API, so it does not wait for it
+  // (Supabase's recipe dropped that wait in self-hosted/v0.8.6).
+  assertEquals(dependsOn("storage").rest, undefined);
   // The migrations wait for sign-in and storage to have run their own.
   assertEquals(dependsOn("migrate").auth?.condition, "service_healthy");
   assertEquals(dependsOn("migrate").storage?.condition, "service_healthy");
