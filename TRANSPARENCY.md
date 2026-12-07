@@ -258,11 +258,11 @@ provider's short-lived cache (details in `docs/model-configuration.md`).
 
 ### 5.6 Local models (Beta)
 
-A user running Local Sylou can run local models through [Ollama](https://ollama.com). 
+A user running Sylou Local can run local models through [Ollama](https://ollama.com). 
 They appear in Settings in a group of their own, marked Beta, with each model's window and
 whether it can use tools (open imported documents, search the web). 
 
-They are much smaller than cloud models, therefore weaker answers are to be expected, and some edge functions have to operate differently than with the cloud / API models. See ([`docs/setup-local.md`](docs/setup-local.md)) for more information.
+They are much smaller than cloud models, therefore weaker answers are to be expected, and some edge functions have to operate differently than with the cloud / API models. See [`docs/model-configuration.md`](docs/model-configuration.md#local-models-ollama-beta) for how they work, and [`docs/setup-local.md`](docs/setup-local.md) to set them up.
 
 ---
 
@@ -275,7 +275,7 @@ encounter it, and marks AI-generated content so it can be detected programmatica
 
 ## 7. Shared FLOW reports
 
-A FLOW report can be kept private or shared at a public URL (NB: not possible with Local Sylou). Each shared report carries the generating instance's label, version, and commit hash, so a viewer can identify what produced it. These variables are declared by the operator, and ultimately only the domain serving a shared report can be verified by a viewer: a report is as trustworthy as that domain's operator.
+A FLOW report can be kept private or shared at a public URL (NB: not possible with Sylou Local). Each shared report carries the generating instance's label, version, and commit hash, so a viewer can identify what produced it. These variables are declared by the operator, and ultimately only the domain serving a shared report can be verified by a viewer: a report is as trustworthy as that domain's operator.
 
 ---
 
