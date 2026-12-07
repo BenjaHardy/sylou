@@ -65,7 +65,7 @@ The transparency architecture, covering all the means, whats, whys, hows to achi
 - **Work replay functionality and quantitative data** for further evidence of the involvement of the user to the work.
 - **Shareable FLOW reports** comprising the above elements, with a public URL, a QR-coded badge, and machine-readable AI-origin markers. 
 - **Tutor mode** that restricts the AI to guidance rather than direct generation (for educational contexts).
-- **Selectable LLM** for both the chat (where effort is also selectable) and the FLOW analysis separately, between Mistral (incl. GLM), Claude and DeepSeek; and, in Beta, open models running on your own machine through Ollama, for chat, Ask/Propose, editor actions and document summaries (FLOW stays on cloud models).
+- **Selectable LLM** for both the chat (where effort is also selectable) and the FLOW analysis separately, between Mistral (incl. GLM), Claude and DeepSeek; and, in Beta, open models running on your own machine through Ollama, for chat, Ask/Propose, editor actions and document summaries (FLOW currently stays on cloud models, while further testing is done with local models).
 
 Sylou is built on React + TypeScript on the frontend, Supabase (PostgreSQL + Edge Functions) on the backend, and uses LLMs via API.
 
@@ -78,30 +78,24 @@ Sylou is built on React + TypeScript on the frontend, Supabase (PostgreSQL + Edg
 
 ## Try it
 
-There's no public hosted instance. The `sylou.eu` instance is maintainer-only, sign-ups are disabled. To use Sylou, **deploy your own instance**.
-It is open-source software designed for self-managed deployment on Supabase plus a static hosting provider for the frontend (Vercel, Cloudflare, or similar), using your own accounts. You bring the cloud accounts, the LLM API keys, and the domain; Sylou provides the application code.
+There's no public hosted instance. The `sylou.eu` instance is maintainer-only, sign-ups are disabled. To use Sylou, 2 options:
 
-Setup is documented in [**docs/setup-cloud.md**](docs/setup-cloud.md). At a high level, you'll need:
+- Install it locally on your own computer: Sylou Local packages the whole of Sylou for Docker. You only need to bring your own LLM API keys, and/or to use local models running through Ollama. See [**docs/setup-local.md**](docs/setup-local.md).
 
-- A Supabase project (free tier works for personal use)
-- API keys for at least one LLM provider (with either Mistral or Anthropic models being required for the FLOW analysis). For the FLOW analysis, GLM 5.3 (through Mistral API) or Claude Sonnet 5.5 from Anthropic API are recommended options
-- A few environment variables
-- About 30-60 minutes for first-time setup
+- Deploy it on your own instance, with Supabase plus a static hosting provider for the frontend (Vercel, Cloudflare, or similar), using your own accounts. You bring the cloud accounts, the LLM API keys, and the domain: see [**docs/setup-cloud.md**](docs/setup-cloud.md).
 
-The same self-hosted instance can be used by a single person, a small team, an academic department, or a community; whatever fits.
-Self-hosters can set per-user token budgets via SQL; see docs/setup-cloud.md for details.
+The FLOW analysis is a demanding request, which has been extensively tested against various models and across different edge case scenarios. To run it, it is recommended to use either GLM 5.3 and above (through Mistral API) or Claude Sonnet 5.5 and above (from Anthropic API). The FLOW analysis currently doesn't allow local models (needs further testings).
 
-**Just for yourself, on your own computer?** Sylou Local packages the whole of Sylou for Docker: no cloud account needed beyond your AI provider's, or none at all with models running on your computer. See [**docs/setup-local.md**](docs/setup-local.md).
+The recommended LLM and settings to use for the FLOW analysis can be found in [**docs/model-configuration.md**](docs/model-configuration.md).
 
 ---
 
-## How it works (briefly)
+## Does it work?
 
 When a project is analysed, the FLOW prompt examines the editor content, the creative writing tools, the chat history, the AI interactions, the provenance tags metadata and the imported documents to evaluate each of the four pillars and assign a collaboration style.
 The result is rendered as a FLOW report, which can be kept private or shared via a public URL.
 
-A more thorough explanation of the transparency mechanisms is in [**TRANSPARENCY.md**](TRANSPARENCY.md).
-The recommended LLM and settings to use for the FLOW analysis can be found in [**docs/model-configuration.md**](docs/model-configuration.md).
+If you're interested to know how it works, check Sylou's transparency mechanisms in more details in [**TRANSPARENCY.md**](TRANSPARENCY.md).
 
 ---
 
