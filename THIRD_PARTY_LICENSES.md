@@ -344,7 +344,7 @@ part of the shipped application.
 
 ### Apache-2.0 (22)
 
-- @eslint/config-array@0.23.5
+- @eslint/config-array@0.23.7
 - @eslint/config-helpers@0.7.0
 - @eslint/core@1.2.1
 - @eslint/object-schema@3.0.5
@@ -381,10 +381,11 @@ part of the shipped application.
 - @swc/core-win32-ia32-msvc@1.16.1
 - @swc/core-win32-x64-msvc@1.16.1
 
-### BlueOak-1.0.0 (2)
+### BlueOak-1.0.0 (3)
 
+- @isaacs/nonrecursive-glob-match@1.1.0
 - lru-cache@11.5.3
-- minimatch@10.2.6
+- minimatch@11.0.10
 
 ### BSD-2-Clause (8)
 
@@ -422,7 +423,7 @@ part of the shipped application.
 - picocolors@1.1.1
 - saxes@6.0.0
 - semver@6.3.1
-- semver@7.8.5
+- semver@7.8.6
 - siginfo@2.0.0
 - which@2.0.2
 - yallist@3.1.1
@@ -517,16 +518,16 @@ part of the shipped application.
 - @types/file-saver@2.0.7
 - @types/json-schema@7.0.15
 - @types/node@22.20.0
-- @typescript-eslint/eslint-plugin@8.70.0
-- @typescript-eslint/parser@8.70.0
-- @typescript-eslint/project-service@8.70.0
-- @typescript-eslint/scope-manager@8.70.0
-- @typescript-eslint/tsconfig-utils@8.70.0
-- @typescript-eslint/type-utils@8.70.0
-- @typescript-eslint/types@8.70.0
-- @typescript-eslint/typescript-estree@8.70.0
-- @typescript-eslint/utils@8.70.0
-- @typescript-eslint/visitor-keys@8.70.0
+- @typescript-eslint/eslint-plugin@8.74.0
+- @typescript-eslint/parser@8.74.0
+- @typescript-eslint/project-service@8.74.0
+- @typescript-eslint/scope-manager@8.74.0
+- @typescript-eslint/tsconfig-utils@8.74.0
+- @typescript-eslint/type-utils@8.74.0
+- @typescript-eslint/types@8.74.0
+- @typescript-eslint/typescript-estree@8.74.0
+- @typescript-eslint/utils@8.74.0
+- @typescript-eslint/visitor-keys@8.74.0
 - @vitejs/plugin-react-swc@4.3.1
 - @vitest/expect@4.1.12
 - @vitest/mocker@4.1.12
@@ -543,7 +544,7 @@ part of the shipped application.
 - assertion-error@2.0.1
 - balanced-match@4.0.4
 - bidi-js@1.1.0
-- brace-expansion@5.0.12
+- brace-expansion@5.1.4
 - browserslist@4.28.9
 - cacheable@2.5.0
 - chai@6.3.0
@@ -562,7 +563,7 @@ part of the shipped application.
 - escape-string-regexp@4.0.0
 - eslint-plugin-react-hooks@7.1.1
 - eslint-plugin-react-refresh@0.5.7
-- eslint@10.11.0
+- eslint@10.16.0
 - estree-walker@3.0.3
 - fast-deep-equal@3.1.3
 - fast-json-stable-stringify@2.1.0
@@ -581,7 +582,7 @@ part of the shipped application.
 - hookified@2.2.0
 - html-encoding-sniffer@6.0.0
 - ignore@5.3.2
-- ignore@7.0.9
+- ignore@7.0.17
 - imurmurhash@0.1.4
 - indent-string@4.0.0
 - is-extglob@2.1.1
@@ -637,7 +638,7 @@ part of the shipped application.
 - tr46@6.0.0
 - ts-api-utils@2.5.0
 - type-check@0.4.0
-- typescript-eslint@8.70.0
+- typescript-eslint@8.74.0
 - undici-types@6.21.0
 - undici@7.30.1
 - update-browserslist-db@1.3.2
