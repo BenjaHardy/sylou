@@ -155,7 +155,7 @@ export default function Auth() {
               </button>
 
               {/* A Sylou Local install has no email of its own: the reset
-                  link is printed by a command instead (docs/local guide). */}
+                  link is printed by a command instead (docs/setup-local.md). */}
               {isPackaged() ? (
                 <p className="text-xs text-muted-foreground text-center leading-relaxed">
                   Forgot your password? This Sylou runs on your computer and cannot send email. Run{" "}

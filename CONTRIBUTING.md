@@ -97,13 +97,17 @@ Lastly, if your contribution touches anything related to AI disclosure (the chat
 
 ### Development setup
 
-Sylou has no mock backend: to run it locally you need your own (free-tier)
-Supabase project; the full walkthrough is [docs/setup.md](docs/setup.md).
-It's written for production self-hosting, and local development is the same
-setup (minus the frontend host). In brief:
+Sylou has no mock backend. The quickest way to run it for development is
+Supabase's local stack in Docker: see the developer setup in
+[docs/setup-local.md](docs/setup-local.md#developer-setup).
+
+You can also develop against your own (free-tier) hosted Supabase project; the
+full walkthrough is [docs/setup-cloud.md](docs/setup-cloud.md). It's written for
+production self-hosting, and local development is the same setup (minus the
+frontend host). In brief:
 
 1. Create a Supabase project, apply the migrations, set the secrets, and
-   deploy the edge functions per [docs/setup.md](docs/setup.md).
+   deploy the edge functions per [docs/setup-cloud.md](docs/setup-cloud.md).
 2. Copy `.env.example` to `.env` and fill in your project's
    `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 3. Run `npm ci && npm run dev`, and add the local origin Vite prints on
