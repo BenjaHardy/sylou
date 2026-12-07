@@ -34,7 +34,7 @@ Packages bundled into (or supporting) the shipped application.
 
 ### (MPL-2.0 OR Apache-2.0) (1)
 
-- dompurify@3.4.17
+- dompurify@3.5.0
 
 ### 0BSD (1)
 
@@ -290,8 +290,8 @@ Packages bundled into (or supporting) the shipped application.
 - react-remove-scroll-bar@2.3.8
 - react-remove-scroll@2.7.2
 - react-resizable-panels@2.1.9
-- react-router-dom@7.18.2
-- react-router@7.18.2
+- react-router-dom@7.18.7
+- react-router@7.18.7
 - react-style-singleton@2.2.3
 - react@18.3.1
 - readable-stream@2.3.8
@@ -302,7 +302,7 @@ Packages bundled into (or supporting) the shipped application.
 - rope-sequence@1.3.4
 - safe-buffer@5.1.2
 - scheduler@0.23.2
-- set-cookie-parser@2.7.2
+- set-cookie-parser@2.7.3
 - setimmediate@1.0.5
 - sonner@1.7.4
 - space-separated-tokens@2.0.2
