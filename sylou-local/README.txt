@@ -1,7 +1,7 @@
 Sylou Local
 
 The whole of Sylou on your own computer, in Docker.
-The guide: https://github.com/BenjaHardy/sylou/blob/main/docs/local.md
+The guide: https://github.com/BenjaHardy/sylou/blob/main/docs/setup-local.md
 
 To get started, open a terminal in this folder and run:
 

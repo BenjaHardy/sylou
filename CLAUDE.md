@@ -360,7 +360,7 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   findings recommending one are acknowledged-and-deferred, not built. Cost is
   bounded by the operator token budget above (resets per calendar month via the
   `reset_tokens_if_stale` RPC); operators layer on platform protection
-  (Supabase auth rate limits, WAF) — see `docs/setup.md`.
+  (Supabase auth rate limits, WAF) — see `docs/setup-cloud.md`.
 - Web search only for current-events queries; always inline source links.
 - Token estimation runs before analysis; a warning modal fires near
   the context-limit thresholds.
@@ -528,7 +528,7 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
 - `docs/engineering-standards.md` — distilled coding rules + per-PR
   Definition-of-Done (give it to AI coding assistants as context; where it
   disagrees with this file, this file wins)
-- `docs/setup.md`, `docs/local.md` (Sylou Local, then the developer setup),
+- `docs/setup-cloud.md`, `docs/setup-local.md` (Sylou Local, then the developer setup),
   `docs/model-configuration.md`, `docs/ai-act-position.md`
 - `TRANSPARENCY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `TRADEMARK-POLICY.md`,
   `LICENSING.md`

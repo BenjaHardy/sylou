@@ -214,7 +214,7 @@ Turning it off: drop the `cache` option from the chat call sites in `chat/index.
 
 ## Local models (Ollama, Beta)
 
-An operator can list models served by their own [Ollama](https://ollama.com) server with two settings (see `supabase/functions/.env.example`): `OLLAMA_URL`, the server's address as the functions reach it (with Docker Desktop, `http://host.docker.internal:11434`), and `OLLAMA_MODELS`, the model names as `ollama list` shows them, comma-separated. In Sylou Local, both go in `config/settings.env` ([local.md](local.md)). Unset, nothing changes. Each listed model is offered as `ollama/<name>` in the chat picker, in a group of its own with its window and whether it can use tools (the `config` function lists them to signed-in users only); the FLOW picker never lists them.
+An operator can list models served by their own [Ollama](https://ollama.com) server with two settings (see `supabase/functions/.env.example`): `OLLAMA_URL`, the server's address as the functions reach it (with Docker Desktop, `http://host.docker.internal:11434`), and `OLLAMA_MODELS`, the model names as `ollama list` shows them, comma-separated. In Sylou Local, both go in `config/settings.env` ([setup-local.md](setup-local.md)). Unset, nothing changes. Each listed model is offered as `ollama/<name>` in the chat picker, in a group of its own with its window and whether it can use tools (the `config` function lists them to signed-in users only); the FLOW picker never lists them.
 
 Before every call, Sylou asks Ollama about the model (`/api/show`) and refuses it when:
 

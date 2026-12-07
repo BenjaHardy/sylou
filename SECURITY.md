@@ -31,7 +31,7 @@ Once a fix is ready, it's shipped as a tagged release with release notes that fl
 
 After a grace period (defaulting to about two weeks, adjusted for severity) a full security advisory is published with the technical details and credit to the reporter (with your permission and under whatever name or handle you prefer). 
 
-Sylou Local users get a fix when they update their install ([docs/local.md](docs/local.md)), and the release notes say when an update carries one.
+Sylou Local users get a fix when they update their install ([docs/setup-local.md](docs/setup-local.md)), and the release notes say when an update carries one.
 
 The grace period gives self-hosters time to update before exploit details are public; the more severe the issue, the more carefully this window is managed (sometimes shorter to prompt urgent updates, sometimes coordinated with reporters).
 
@@ -46,7 +46,7 @@ Vulnerabilities in:
 - The shared-report and replay mechanisms
 - The provenance-capture architecture (the integrity of the [t]/[cc]/[ce]/[ai] tagging)
 - The authentication, authorization, and session-handling code paths
-- The Sylou Local package (its recipe and commands) and the images published from this repository; [docs/local.md](docs/local.md) explains how to check them
+- The Sylou Local package (its recipe and commands) and the images published from this repository; [docs/setup-local.md](docs/setup-local.md) explains how to check them
 
 ## What's typically out of scope
 

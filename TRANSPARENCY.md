@@ -285,7 +285,7 @@ much smaller than cloud models: expect weaker answers.
   tool is cut to the room left in the window, with a note saying so.
 - **What still leaves the computer**: web search, when the user turns it on
   (the search words go to Brave), and anything that runs on a cloud model.
-  Sylou Local's local-only mode turns both off ([`docs/local.md`](docs/local.md)).
+  Sylou Local's local-only mode turns both off ([`docs/setup-local.md`](docs/setup-local.md)).
 
 ---
 

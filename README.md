@@ -81,7 +81,7 @@ Sylou is built on React + TypeScript on the frontend, Supabase (PostgreSQL + Edg
 There's no public hosted instance. The `sylou.eu` instance is maintainer-only, sign-ups are disabled. To use Sylou, **deploy your own instance**.
 It is open-source software designed for self-managed deployment on Supabase plus a static hosting provider for the frontend (Vercel, Cloudflare, or similar), using your own accounts. You bring the cloud accounts, the LLM API keys, and the domain; Sylou provides the application code.
 
-Setup is documented in [**docs/setup.md**](docs/setup.md). At a high level, you'll need:
+Setup is documented in [**docs/setup-cloud.md**](docs/setup-cloud.md). At a high level, you'll need:
 
 - A Supabase project (free tier works for personal use)
 - API keys for at least one LLM provider (with either Mistral or Anthropic models being required for the FLOW analysis). For the FLOW analysis, GLM 5.3 (through Mistral API) or Claude Sonnet 5.5 from Anthropic API are recommended options
@@ -89,9 +89,9 @@ Setup is documented in [**docs/setup.md**](docs/setup.md). At a high level, you'
 - About 30-60 minutes for first-time setup
 
 The same self-hosted instance can be used by a single person, a small team, an academic department, or a community; whatever fits.
-Self-hosters can set per-user token budgets via SQL; see docs/setup.md for details.
+Self-hosters can set per-user token budgets via SQL; see docs/setup-cloud.md for details.
 
-**Just for yourself, on your own computer?** Sylou Local packages the whole of Sylou for Docker: no cloud account needed beyond your AI provider's, or none at all with models running on your computer. See [**docs/local.md**](docs/local.md).
+**Just for yourself, on your own computer?** Sylou Local packages the whole of Sylou for Docker: no cloud account needed beyond your AI provider's, or none at all with models running on your computer. See [**docs/setup-local.md**](docs/setup-local.md).
 
 ---
 

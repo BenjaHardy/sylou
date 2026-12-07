@@ -9,7 +9,7 @@
 // password-reset request for an unknown address sends nothing — Supabase
 // answers the same way either way, so the form cannot probe for accounts.
 // Operator setup (Site URL, redirect allow-list, email templates, SMTP):
-// docs/setup.md, "Managing users".
+// docs/setup-cloud.md, "Managing users".
 
 export type SetPasswordLinkType = "invite" | "recovery";
 
@@ -30,7 +30,7 @@ export function parseSetPasswordLink(search: string): SetPasswordLink | null {
 }
 
 /** Where password-reset emails send the user — must be listed under the
- *  project's Redirect URLs (docs/setup.md). */
+ *  project's Redirect URLs (docs/setup-cloud.md). */
 export function setPasswordRedirectUrl(origin: string): string {
   return `${origin}/auth/set-password`;
 }
