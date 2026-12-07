@@ -13,7 +13,7 @@ There are two ways to run Sylou on your own computer, both with Docker:
 
 Sylou Local is for one person on one computer: it answers at http://localhost:8080, accessible only for that computer.
 
-Your writing stays in Docker on your computer. When using some of Sylou's functionalities (Ask, Propose, FLOW analysis), it reaches the AI model that you have selected in the settings: either a local model (through Ollama) or an API model that you have set-up. To note: the FLOW analysis is a demanding request that currently only works with recommended API models (local models to be further tested).
+Your writing stays in Docker on your computer. When using some of Sylou's functionalities (chat, Ask and Propose, editor actions, document summaries, FLOW analysis), it reaches the AI model that you have selected in the settings: either a local model (through Ollama) or an API model that you have set-up. Web search, when you turn it on, sends the search words to Brave. To note: the FLOW analysis is a demanding request that currently only works with recommended API models (local models to be further tested).
 
 A few things work a little differently from a hosted Sylou:
 
@@ -216,10 +216,11 @@ Run the whole Sylou stack on your computer, for development and testing. The dat
    ```
    ALLOWED_ORIGIN=http://localhost:8080
    SYLOU_INSTANCE_LABEL=local
-   MISTRAL_API_KEY=your-key and/or ANTHROPIC_API_KEY=your-key
+   MISTRAL_API_KEY=your-key
+   ANTHROPIC_API_KEY=your-key
    ```
 
-   Add `OLLAMA_URL` and `OLLAMA_MODELS` for models in Ollama (the file explains both). The functions read this file when the stack starts: after a change, run `supabase stop`, then `supabase start`.
+   One of the two API keys is enough. Add `OLLAMA_URL` and `OLLAMA_MODELS` for models in Ollama (the file explains both). The functions read this file when the stack starts: after a change, run `supabase stop`, then `supabase start`.
 
 3. **Point the app at the stack.** Run `supabase status` and create `.env.local` in the repository folder:
 
