@@ -1,6 +1,6 @@
 # Sylou Local: the whole of Sylou on one computer.
 #
-# Supabase's self-hosting recipe (self-hosted/v0.8.4) trimmed to the four
+# Supabase's self-hosting recipe (self-hosted/v0.8.6) trimmed to the four
 # services Sylou uses — database, sign-in, data API, file storage — plus our
 # own gateway, front door, letter box and functions runtime. Studio, pg-meta,
 # Realtime, imgproxy, Supavisor, the analytics service and the connection
@@ -57,7 +57,7 @@ services:
   # -------------------------------------------------------------------------
   entry:
     <<: *service
-    image: nginx/nginx-unprivileged:stable-alpine@sha256:c3fc8fa482be50ef709c6438eb1bc98d50dbfe5a9b48be90711b8814f4dfd701
+    image: nginx/nginx-unprivileged:stable-alpine@sha256:6d0c064fead7c19190cfaefb10a39281936be40cf2420da36596c74b4ebd82fd
     read_only: true
     tmpfs: [/tmp]
     depends_on:
@@ -212,7 +212,7 @@ services:
   # -------------------------------------------------------------------------
   auth:
     <<: *service
-    image: supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
+    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
     read_only: true
     tmpfs: [/tmp]
     depends_on:
@@ -234,6 +234,9 @@ services:
       GOTRUE_API_PORT: "9999"
       API_EXTERNAL_URL: http://localhost:${SYLOU_PORT:-8080}/auth/v1
       GOTRUE_DB_DRIVER: postgres
+      # Without an idle pool, sign-in opens a database connection per query.
+      GOTRUE_DB_MAX_POOL_SIZE: "10"
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: "10"
       GOTRUE_SITE_URL: http://localhost:${SYLOU_PORT:-8080}
       GOTRUE_URI_ALLOW_LIST: "http://localhost:${SYLOU_PORT:-8080}/**,http://127.0.0.1:${SYLOU_PORT:-8080}/**"
       # Supabase's own example file opens sign-ups, turns phone sign-up on and
@@ -285,7 +288,6 @@ services:
       PGRST_DB_MAX_ROWS: "1000"
       PGRST_DB_EXTRA_SEARCH_PATH: public
       PGRST_DB_ANON_ROLE: anon
-      PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_EXP: "3600"
       PGRST_ADMIN_SERVER_PORT: "3001"
       PGRST_ADMIN_SERVER_HOST: localhost
@@ -309,12 +311,11 @@ services:
   # -------------------------------------------------------------------------
   storage:
     <<: *service
-    image: supabase/storage-api:v1.89.12@sha256:8526956cb462e9f7d392e9848ec77133b2769982ed614e9753cc687e8e4339a6
+    image: supabase/storage-api:v1.98.7@sha256:4d72e2a446855a8c5e9c91b5772b39a28e9f492ef032bb30f2bb9e9749efca6f
     read_only: true
     tmpfs: [/tmp]
     depends_on:
       db: { condition: service_healthy }
-      rest: { condition: service_started }
     secrets: [jwt_secret, anon_key, service_role_key, pg_storage_admin_password]
     # Storage reads no secret from a file either.
     entrypoint:
@@ -328,7 +329,6 @@ services:
         export AUTH_JWT_SECRET ANON_KEY SERVICE_KEY DATABASE_URL
         exec docker-entrypoint.sh node dist/start/server.js
     environment:
-      POSTGREST_URL: http://rest:3000
       STORAGE_PUBLIC_URL: http://localhost:${SYLOU_PORT:-8080}
       REQUEST_ALLOW_X_FORWARDED_PATH: "true"
       FILE_SIZE_LIMIT: "10485760"
@@ -491,7 +491,7 @@ services:
   # -------------------------------------------------------------------------
   relay:
     <<: *service
-    image: nginx/nginx-unprivileged:stable-alpine@sha256:c3fc8fa482be50ef709c6438eb1bc98d50dbfe5a9b48be90711b8814f4dfd701
+    image: nginx/nginx-unprivileged:stable-alpine@sha256:6d0c064fead7c19190cfaefb10a39281936be40cf2420da36596c74b4ebd82fd
     profiles: [local-only]
     read_only: true
     tmpfs: [/tmp]
