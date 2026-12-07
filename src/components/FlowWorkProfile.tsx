@@ -49,7 +49,6 @@ export default function FlowWorkProfile({ profile, scores }: FlowWorkProfileProp
             ))}
           </div>
           <h3 className="text-2xl font-bold text-foreground">{profile.name}</h3>
-          <p className="text-muted-foreground italic">{profile.tagline}</p>
         </div>
 
         {/* Description */}

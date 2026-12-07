@@ -34,7 +34,6 @@ interface FlowPledgeBadgeProps {
   profile?: {
     code: string;
     name: string;
-    tagline: string;
   };
   generatorInfo?: BadgeGeneratorInfo | null;
 }
@@ -219,37 +218,6 @@ function drawRadar(
   }
 }
 
-function wrapLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number,
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let cur = "";
-  for (const w of words) {
-    const trial = cur ? `${cur} ${w}` : w;
-    if (ctx.measureText(trial).width <= maxWidth) {
-      cur = trial;
-    } else {
-      if (cur) lines.push(cur);
-      cur = w;
-      if (lines.length === maxLines - 1) break;
-    }
-  }
-  if (cur && lines.length < maxLines) lines.push(cur);
-  const joined = lines.join(" ");
-  if (joined.length < text.length && lines.length > 0) {
-    let last = lines[lines.length - 1];
-    while (ctx.measureText(last + "…").width > maxWidth && last.length > 0) {
-      last = last.slice(0, -1);
-    }
-    lines[lines.length - 1] = last + "…";
-  }
-  return lines;
-}
-
 function drawProfile(
   ctx: CanvasRenderingContext2D,
   profile: NonNullable<FlowPledgeBadgeProps["profile"]>,
@@ -257,7 +225,8 @@ function drawProfile(
   // Left content area excludes the QR on the right.
   const leftAreaW = QR_X - 12;
   const cx = 12 + leftAreaW / 2;
-  let y = 100;
+  // The two lines sit centred on RADAR_CY, where the radar badge centres its chart.
+  let y = 110;
 
   ctx.fillStyle = "#5b7a99";
   ctx.font = "bold 10px system-ui, sans-serif";
@@ -269,15 +238,6 @@ function drawProfile(
   ctx.fillStyle = "#1a1a2e";
   ctx.font = "bold 14px system-ui, sans-serif";
   ctx.fillText(profile.name, cx, y);
-  y += 14;
-
-  ctx.fillStyle = "#6b7280";
-  ctx.font = "italic 9px system-ui, sans-serif";
-  const lines = wrapLines(ctx, profile.tagline, leftAreaW - 8, 2);
-  for (const line of lines) {
-    ctx.fillText(line, cx, y);
-    y += 11;
-  }
 }
 
 function draw(
