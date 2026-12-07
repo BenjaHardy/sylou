@@ -12,7 +12,7 @@ This document tracks how Sylou configures each LLM model across the four main ed
 
 ---
 
-## Quick reference
+## Quick reference (API models)
 
 | Model              | Provider  | Pricing (in/out per 1M) | Context (input token limit) | API ID               |
 | ------------------ | --------- | ----------------------- | --------------------------- | -------------------- |
@@ -40,7 +40,7 @@ it with DeepSeek-V4.1-Flash at the Flash price (half price off-peak, outside
 01:00–04:00 and 06:00–10:00 UTC on weekdays). The model runs in thinking
 mode by default; Sylou flags the model as "experimental" and currently does not configure its thinking fields.
 
-Local models (Ollama, Beta) are not in this table: each instance lists its own (see [Local models](#local-models-ollama-beta)).
+Local models (Ollama, Beta) are not in the table above (see [Local models](#local-models-ollama-beta)).
 
 ---
 
@@ -214,11 +214,11 @@ Turning it off: drop the `cache` option from the chat call sites in `chat/index.
 
 ## Local models (Ollama, Beta)
 
-An operator can list models served by their own [Ollama](https://ollama.com) server with two settings (see `supabase/functions/.env.example`): `OLLAMA_URL`, the server's address as the functions reach it (with Docker Desktop, `http://host.docker.internal:11434`), and `OLLAMA_MODELS`, the model names as `ollama list` shows them, comma-separated. In Sylou Local, both go in `config/settings.env` ([setup-local.md](setup-local.md)). Unset, nothing changes. Each listed model is offered as `ollama/<name>` in the chat picker, in a group of its own with its window and whether it can use tools (the `config` function lists them to signed-in users only); the FLOW picker never lists them.
+An user can list models served by their own [Ollama](https://ollama.com) server with two settings (see `supabase/functions/.env.example`): `OLLAMA_URL`, the server's address as the functions reach it (with Docker Desktop, `http://host.docker.internal:11434`), and `OLLAMA_MODELS`, the model names as `ollama list` shows them, comma-separated. In Sylou Local, both go in `config/settings.env` ([setup-local.md](setup-local.md)). Unset, nothing changes. Each listed model is offered as `ollama/<name>` in the chat picker, in a group of its own with its window and whether it can use tools (the `config` function lists them to signed-in users only). Of note: FLOW analysis is currently not allowed with local models, and thus the FLOW picker doesn't list them.
 
 Before every call, Sylou asks Ollama about the model (`/api/show`) and refuses it when:
 
-- it has no context window of its own (`num_ctx`): Ollama would load it with a window sized to the GPU and silently drop whatever does not fit. Create a copy with `PARAMETER num_ctx` set (for example 16384) and list the copy; in Sylou Local, `sylou models <name>` makes one with the largest window the graphics card runs;
+- it has no context window of its own (`num_ctx`): Ollama would load it with a window sized to the GPU and silently drop whatever does not fit; in Sylou Local, `sylou models <name>` makes one with the largest window the graphics card runs;
 - it is one of Ollama's cloud models, which would send the text off the machine. `OLLAMA_NO_CLOUD=1` on the Ollama server blocks them too.
 
 | Function | On a local model |
@@ -227,20 +227,20 @@ Before every call, Sylou asks Ollama about the model (`/api/show`) and refuses i
 | Editor actions | Yes, fit or refuse: a selection too long for the window is refused with a message. Favourites as above. |
 | Document summaries | Yes. On failure the summary falls back to the document's first 500 characters, never to a cloud model. |
 | Ask/Propose | Yes: both calls are sized before the first runs (600 tokens kept for the summary, 1,000 for the reply). The summary call gets no stored summary and writes a fresh one. Up to three early memory refreshes, then a refusal; favourites and tools as for chat. |
-| FLOW analysis | No (400): FLOW runs on cloud models only. |
+| FLOW analysis | No (400): currently, FLOW runs on cloud models only. |
 
 Settings applied to every local model:
 
 - `reasoning_effort: "none"`: thinking models otherwise reason by default and can spend the whole reply budget on it. Settings shows no reasoning control.
 - No temperature (the model's own default) and no prompt-caching hint.
 - Output ceilings: the plain `OUTPUT_BUDGETS`, cut to the room the window leaves while that room still holds a useful reply (1,000 tokens for chat and for an Ask/Propose reply, 600 for its summary, about the selection's length for an editor action, the full 500 for a document summary); otherwise the call is refused.
-- A longer wait for the first word: 300 s instead of the cloud's 120 s, since a local model reads the whole prompt before it answers.
+- A longer wait for the first word: 300 s instead of the cloud's 120 s.
 - Token counts come from Ollama (`stream_options.include_usage`); local tokens do not count toward the monthly budget.
-- Prompts are estimated at 3 bytes of text per token, plus 8 tokens per message, with 256 tokens of the window kept free.
+- Prompts are estimated at 3 bytes of text per token, plus 8 tokens per message, with 256 tokens of the window kept free (used when determining the available token budget).
 
-Conversation memory (`localMemoryProfile`; chat, Ask and Propose), against the cloud values: a refresh every 20 uncovered messages from a window of 16,384 tokens, every 10 below (cloud: 50); 5 covered messages verbatim (cloud: 20); a stored summary of at most an eighth of the window and 12,000 characters (cloud: 12,000).
+Conversation memory (`localMemoryProfile`; chat, Ask and Propose), against the cloud values: a refresh every 20 uncovered messages from a window of 16,384 tokens, or every 10 below that window (cloud: 50); verbatim messages covering the 5 most recent messages before the latest summary (cloud: 20) + the subsequent ones; a stored summary of at most an eighth of the window and 12,000 characters (cloud: 12,000).
 
-Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`): every cloud provider counts as not configured, whatever keys are set, and web search is off. A call to a cloud model is refused with one sentence (FLOW's says it needs a cloud model).
+Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`): every cloud provider counts as not configured, whatever keys are set, and web search is off. A call to a cloud model is refused.
 
 ---
 
@@ -288,9 +288,9 @@ Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`)
 
 ---
 
-## Checklist: Adding a New Model to Sylou
+## Checklist: Adding a New (API) Model to Sylou
 
-A local model needs none of this: list it in `OLLAMA_MODELS` (see [Local models](#local-models-ollama-beta)).
+The below applies to models reached by API, and does not apply to Ollama local models, which are listed in `OLLAMA_MODELS` (see [Local models](#local-models-ollama-beta)).
 
 1. Register the model in the frontend
    
