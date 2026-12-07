@@ -246,7 +246,7 @@ a short narrative of the work so far) regenerated (not appended) roughly every
 Ask/Propose actions then work from this memory plus the newest messages
 verbatim: the last 20 messages the latest memory already covers, and everything
 written since. The summarization runs on the selected chat model and is billed
-like any other call.
+like any other call. A local model (5.6) keeps a smaller memory.
 
 It is stored per thread, and FLOW never reads it: instead the analysis reads the full raw chat history itself (5.3).
 
@@ -255,6 +255,14 @@ the processed beginning of a prompt for a few minutes, so that the next request
 in a lively exchange re-reads it at a fraction of the price. This changes
 nothing in what the model sees or answers, and nothing is stored beyond the
 provider's short-lived cache (details in `docs/model-configuration.md`).
+
+### 5.6 Local models (Beta)
+
+A user running Sylou Local can run local models through [Ollama](https://ollama.com). 
+They appear in Settings in a group of their own, marked Beta, with each model's window and
+whether it can use tools (open imported documents, search the web). 
+
+They are much smaller than cloud models, therefore weaker answers are to be expected, and some edge functions have to operate differently than with the cloud / API models. See [`docs/model-configuration.md`](docs/model-configuration.md#local-models-ollama-beta) for more information.
 
 ---
 
@@ -267,7 +275,7 @@ encounter it, and marks AI-generated content so it can be detected programmatica
 
 ## 7. Shared FLOW reports
 
-A FLOW report can be kept private or shared at a public URL. Each shared report carries the generating instance's label, version, and commit hash, so a viewer can identify what produced it. These variables are declared by the operator, and ultimately only the domain serving a shared report can be verified by a viewer: a report is as trustworthy as that domain's operator.
+A FLOW report can be kept private or shared at a public URL (NB: not possible with Sylou Local). Each shared report carries the generating instance's label, version, and commit hash, so a viewer can identify what produced it. These variables are declared by the operator, and ultimately only the domain serving a shared report can be verified by a viewer: a report is as trustworthy as that domain's operator.
 
 ---
 

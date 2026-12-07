@@ -14,7 +14,7 @@ was either found in this codebase or explicitly defended against. This is the
 
 Companions: `CLAUDE.md` (project context & conventions — if the two disagree,
 CLAUDE.md wins), `TRANSPARENCY.md` (product invariants), `CONTRIBUTING.md`
-(process), `docs/setup.md` (deployment). Where any doc disagrees with the code,
+(process), `docs/setup-cloud.md` (deployment). Where any doc disagrees with the code,
 the code is authoritative — flag the drift rather than guessing.
 
 ---
@@ -70,7 +70,7 @@ the code is authoritative — flag the drift rather than guessing.
   `ALTER POLICY`, guarded `ADD CONSTRAINT`). Migrations are applied by a
   human, never by an AI assistant: the maintainer's production database
   through the SQL editor, fresh instances (including staging) with
-  `supabase db push` (docs/setup.md). The file in `supabase/migrations/`
+  `supabase db push` (docs/setup-cloud.md). The file in `supabase/migrations/`
   remains the source of truth.
 
 ### 1.2 Edge functions
@@ -224,7 +224,7 @@ can have; changes require an explicit transparency-impact note in the PR.
 
 - **All LLM calls go through `_shared/_llm.ts`.** No direct provider fetches
   in functions. Routing is by model-id prefix; exactly two body translators
-  (Anthropic, OpenAI-shape — DeepSeek shares the OpenAI path); every response
+  (Anthropic, OpenAI-shape — DeepSeek and Ollama share the OpenAI path); every response
   is read via `normaliseResponse`, never provider-specific parsing at call
   sites.
 - Per-model knobs live **only** in `_shared/_temperatures.ts` /
