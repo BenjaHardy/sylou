@@ -262,7 +262,7 @@ A user running Sylou Local can run local models through [Ollama](https://ollama.
 They appear in Settings in a group of their own, marked Beta, with each model's window and
 whether it can use tools (open imported documents, search the web). 
 
-They are much smaller than cloud models, therefore weaker answers are to be expected, and some edge functions have to operate differently than with the cloud / API models. See [`docs/model-configuration.md`](docs/model-configuration.md#local-models-ollama-beta) for how they work, and [`docs/setup-local.md`](docs/setup-local.md) to set them up.
+They are much smaller than cloud models, therefore weaker answers are to be expected, and some edge functions have to operate differently than with the cloud / API models. See [`docs/model-configuration.md`](docs/model-configuration.md#local-models-ollama-beta) for more information.
 
 ---
 
