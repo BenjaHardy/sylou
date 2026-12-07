@@ -548,7 +548,7 @@ part of the shipped application.
 - cacheable@2.5.0
 - chai@6.3.0
 - convert-source-map@2.0.0
-- cross-spawn@7.0.6
+- cross-spawn@7.1.2
 - css-tree@3.2.1
 - css.escape@1.5.1
 - data-urls@7.0.0
