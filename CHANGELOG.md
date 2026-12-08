@@ -2,6 +2,112 @@
 
 Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends with an **Upgrading** note for self-hosters.
 
+## [0.8.0] - Unreleased
+
+Sylou Local: the whole of Sylou on your own computer, with local AI models
+through Ollama.
+
+### Sylou Local
+- One person, one computer, with Docker: `sylou setup` installs it, and a
+  handful of commands start and stop it, back it up and restore it, update
+  it, renew its secrets, add accounts and check its health (`sylou doctor`).
+  Windows 11 with Docker Desktop, or Linux with Docker Engine; macOS is
+  untested. See [docs/setup-local.md](docs/setup-local.md).
+- Your writing stays on your computer: Sylou answers on one port that only
+  this computer can reach, everything that stores or reads your writing sits
+  on an internal network with no route to the internet, secrets are made at
+  setup and readable by your account only, and backups carry no secrets or
+  sign-in sessions. A [diagram](docs/assets/sylou-local-architecture.svg)
+  shows the parts, ports and networks.
+- Local-only mode (`sylou local-only on`) leaves one route out, to Ollama on
+  the same computer: cloud models, web search and FLOW are off, and the
+  cloud keys are not even given to the functions.
+- The images are built from this repository in public CI, scanned for known
+  vulnerabilities at release and every week, signed with their build
+  provenance and SBOMs, and named by digest in each release; each one
+  carries the licences of everything in it. They can also be built from a
+  clone.
+
+### Local AI models (Beta)
+- Models served by [Ollama](https://ollama.com) run chat, Ask / Propose,
+  editor actions and document summaries, on Sylou Local (not yet on Linux)
+  or on a self-hosted instance (`OLLAMA_URL`, `OLLAMA_MODELS`). Settings
+  lists them in their own group, with each model's context window and
+  whether it can use tools.
+- A request too long for a local model's context window is refused with a
+  message instead of being silently cut. Chat on a local model keeps a
+  shorter memory, and favourite documents that do not fit are given as their
+  summaries.
+- A saved local model that is no longer offered stays selected, with a
+  warning: Sylou never switches to a cloud model on its own.
+- The FLOW analysis still needs one of the recommended cloud models.
+
+### FLOW report
+- Replay marks what changed at each step.
+- Various visual tweaks on the 16 collaboration styles, which no longer carry a slogan.
+- Activity time in a project's statistics is counted by the server, never
+  faster than real time.
+
+### Security
+- Every page is served with a Content-Security-Policy and refuses to be
+  framed.
+- Images in AI replies are shown as links instead of being loaded.
+- The report's highlighted-text view reads the saved writing as inert text.
+- On their FLOW reports, users can write only their feedback, and the
+  pre-analysis feedback only once.
+- A saved model is used only if it is on the allowed list.
+- Imports: the server enforces the 10 MB limit and the four file types,
+  checks each file's content against its extension, and reads imports with
+  the caller's own permissions. PDFs are read with unpdf (PDF.js 6) and
+  .docx files with mammoth 1.12.
+- No open dependency advisories (DOMPurify 3.5.0 and React Router 7.18.7
+  among the updates); CI actions are pinned to commit SHAs and run with a
+  read-only token.
+
+### Tests and tooling
+- HTTP tests for all eight edge functions, through one handler seam.
+- Database access rules are tested on a real PostgreSQL server that replays
+  the migrations: isolation between users, signed-out access, writable
+  columns, the budget, function access, shared reports and uploaded files.
+- UI tests for the selection window, the chat panel, the FLOW report and its
+  shared page, settings, the editor's loading gate and the sign-in pages.
+- A developer setup that stays on your computer, on the Supabase CLI's local
+  stack (the second part of [docs/setup-local.md](docs/setup-local.md)).
+- ESLint 10.16 and typescript-eslint 8.74.
+
+### Docs and legal
+- New guide: [docs/setup-local.md](docs/setup-local.md). `docs/setup.md` is
+  now [docs/setup-cloud.md](docs/setup-cloud.md).
+- README, CONTRIBUTING, LICENSING and TRANSPARENCY are refreshed. The
+  trademark is now a short paragraph in the README; TRADEMARK-POLICY.md is
+  removed.
+- [docs/FLOW assessment tests.xlsx](docs/FLOW%20assessment%20tests.xlsx):
+  preliminary FLOW analysis test results, by model.
+- The sign-in page says how to install or run your own instance, and its
+  footer drops the trademark sentence.
+
+### Upgrading
+From 0.7.0, on a self-hosted instance (Supabase and a static host):
+
+1. Apply the migrations
+   `20261027120000_flow-reports-update-feedback-columns-only` and
+   `20261106120000_record-activity-function`.
+2. Deploy all eight edge functions (`supabase functions deploy`): each one
+   changed.
+3. Deploy the frontend as usual.
+4. Once the new frontend is live, apply
+   `20261106130000_project-stats-read-only-for-users` and
+   `20261030120000_imports-bucket-limits`. Browser tabs opened before the
+   update need a reload.
+5. If your instance loads anything from another origin, add it to the
+   Content-Security-Policy in both `vercel.json` and `public/_headers`.
+6. No new required secret. `OLLAMA_URL` and `OLLAMA_MODELS` are optional
+   (empty means no local models); `SYLOU_LOCAL_ONLY` is for Sylou Local
+   only. If you set `SYLOU_VERSION`, set it to `v0.8.0`.
+
+Sylou Local is new: install it from the release as the guide describes;
+later releases update with `sylou update`.
+
 ## [0.7.0] - 2026-10-12
 
 ### Models and reasoning
@@ -114,6 +220,7 @@ and web search, the FLOW analysis scoring four pillars and assigning one of
 16 collaboration styles, shareable FLOW reports, and the Supabase + Vercel
 self-hosting path. Code under AGPL-3.0, FLOW methodology under CC BY-SA 4.0.
 
+[0.8.0]: https://github.com/BenjaHardy/sylou/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BenjaHardy/sylou/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BenjaHardy/sylou/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/BenjaHardy/sylou/releases/tag/v0.5.0
