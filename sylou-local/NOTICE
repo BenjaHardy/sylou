@@ -32,7 +32,13 @@ it carries that does not keep its own elsewhere in the image:
                    tools load from deno.land.
 
 The system packages of each base image keep the licence records their
-publishers ship with them; each released image's SBOM lists them.
+publishers ship with them; each released image's SBOM lists them, with their
+versions. Some are licensed under the GNU GPL or the GNU LGPL. They are passed
+on as Alpine Linux and Debian built them, and those projects publish the
+source code: Alpine's build recipes and patches at
+https://gitlab.alpinelinux.org/alpine/aports and the upstream archives at
+https://distfiles.alpinelinux.org/distfiles/; every Debian source package, by
+version, at https://snapshot.debian.org.
 
 ----------------------------------------------------------------------------
 Supabase
@@ -67,6 +73,9 @@ password, read from a file instead of an environment variable, and the signing
 secret is no longer written into the database. The scripts Sylou does not use
 (webhooks.sql, _supabase.sql, logs.sql, pooler.sql, realtime.sql) are not
 included.
+
+The full text of the Apache License, Version 2.0, is beside the scripts, in
+db/LICENSE-Apache-2.0.txt (sylou-local/db/ in a clone of the repository).
 
 ----------------------------------------------------------------------------
 PostgREST, nginx
