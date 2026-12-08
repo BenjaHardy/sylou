@@ -68,7 +68,7 @@ export const FLOW_PROFILES: FlowProfile[] = [
     code: "F---",
     name: "The Investigator",
     description:
-      "Your research and critical thinking stood out, but you relied on AI for ideas, structure, and writing. The intellectual curiosity is yours; the execution was a team effort.",
+      "Your research and critical thinking stood out, but you relied on AI for ideas, structure, and writing. The intellectual curiosity was yours.",
     pillarHighlights: { find: true, lead: false, organize: false, write: false },
   },
   {
