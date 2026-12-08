@@ -88,7 +88,7 @@ There's no public hosted instance. To use Sylou, 2 options:
 
 ## Does it work?
 
-The FLOW analysis is a demanding request, which has been extensively tested against various models and across different edge case scenarios. For transparency, you can find these preliminary results in [**docs/FLOW assessment tests.xlsx**](docs/FLOW assessment tests.xlsx).
+The FLOW analysis is a demanding request, which has been extensively tested against various models and across different edge case scenarios. For transparency, you can find these preliminary results in [**docs/FLOW assessment tests.xlsx**](docs/FLOW%20assessment%20tests.xlsx).
 
 To run a FLOW analysis, it is recommended to use either GLM 5.3 and above (through Mistral API) or Claude Sonnet 5.5 and above (from Anthropic API). The FLOW analysis currently doesn't allow local models (further testing needed). 
 The recommended LLM and settings to use for the FLOW analysis can be found in [**docs/model-configuration.md**](docs/model-configuration.md).
