@@ -6,12 +6,6 @@ Sylou is an open-source software ([AGPL-3.0](LICENSE)) built around the open FLO
 
 This document explains how to contribute and what to expect.
 
-## A note on pace and continuity
-
-Sylou is currently maintained by one person on limited time. Reviews and responses may take longer than they would on a commercial or larger project: sometimes a week, occasionally more. Your patience is appreciated, and your contributions are read carefully. If a PR or issue seems to have gone quiet for more than two weeks, a friendly ping is welcome.
-
-A related note on long-term continuity: Sylou is planned to be maintained in the long term, with ongoing improvements and new features being added over time. If however at some point the current maintainer is unable to continue, and depending on interest, the goal would be to find a way for the project to continue, whether through a trusted co-maintainer, a transfer to an interested organization, or another community-friendly arrangement. The trademark and other project assets would be handled accordingly. This isn't a present concern, and continuity is a value associated with this project, but it seemed appropriate to be transparent about it for contributors deciding to invest time in Sylou.
-
 ## Ways to contribute
 
 There's no hierarchy here, all of these are useful:
@@ -253,12 +247,6 @@ Both are voluntary. If you're interested in either, open a GitHub Discussion or 
 Sylou is a tool for transparent human-AI collaboration, and it itself relied on AI coding tools during development. Likewise, we're ok with AI assistance in contributions to it, subject to some conditions. Use whatever tools help you do good work: AI-assisted code, AI-assisted writing, AI-assisted methodology drafts are all fine, and DCO sign-off is used for you to attest that you have the right to submit the contribution.
 
 In the spirit of the project, we'd love if you share how you worked. Though what matters practically is that you understand what you're submitting and the implications to the Sylou project, can answer questions about it, and will respond to review feedback. AI-generated PRs where the author can't engage substantively with the review tend not to land. AI-assisted PRs from contributors who genuinely understand their contribution are welcome.
-
-## Trademarks
-
-The Sylou name and logo are trademarks and are governed by a separate [TRADEMARK-POLICY.md](TRADEMARK-POLICY.md), not by the AGPL or this contributing guide. 
-
-In short: the Sylou name is not authorized on substantively modified or competing versions. Most contribution scenarios are entirely unaffected by the trademark Policy: PRs, branches, forks, distribution packages, self-hosted deployments, and educational use are all fine without any trademark conversation, and the bias of the trademark policy is toward permission. The policy only comes into play only for cases that could mislead users about what they're using.
 
 ## Code of conduct
 

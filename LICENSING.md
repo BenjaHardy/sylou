@@ -6,7 +6,6 @@ Sylou is dual-licensed, as follows:
 |---|---|---|
 | Application code (frontend, edge functions, migrations, tooling, docs not listed below) | AGPL-3.0-only | [LICENSE](LICENSE) |
 | The FLOW methodology (the analytical framework, as further detailed below) | CC BY-SA 4.0 | [LICENSE-METHODOLOGY](LICENSE-METHODOLOGY) |
-| The Sylou name and logo, and the FLOW Pledge Badge format | Trademark policy (not an open license) | [TRADEMARK-POLICY.md](TRADEMARK-POLICY.md) |
 
 ## Where the methodology lives in the repository
 
@@ -30,8 +29,6 @@ Methodology content is embedded in the following code files:
 - **Contributing**: your DCO sign-off (`git commit -s`) applies to both:
   code contributions land under AGPL-3.0, methodology contributions under
   CC BY-SA 4.0. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Naming**: neither license grants trademark rights: see the
-  [trademark policy](TRADEMARK-POLICY.md).
 
 ## Third-party software
 
