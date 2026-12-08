@@ -644,7 +644,6 @@ export function FlowReportView({
                           profile={{
                             code: effectiveBadgeProfile.code,
                             name: effectiveBadgeProfile.name,
-                            tagline: effectiveBadgeProfile.tagline,
                           }}
                           scores={effectiveBadgeScores}
                           assessmentSource={badgeSource}
