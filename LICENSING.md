@@ -30,8 +30,6 @@ Methodology content is embedded in the following code files:
 - **Contributing**: your DCO sign-off (`git commit -s`) applies to both:
   code contributions land under AGPL-3.0, methodology contributions under
   CC BY-SA 4.0. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Naming**: neither license grants trademark rights: see the
-  [trademark policy](TRADEMARK-POLICY.md).
 
 ## Third-party software
 
