@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sylou Local's parts, ports and networks, as of release 0.8.0. Keep it in step with sylou-local/compose.yaml. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1554" viewBox="0 0 760 1554" role="img" aria-label="Sylou Local: one door in, for this computer only; only the functions call out" font-size="13" font-family="Arial, Helvetica, Liberation Sans, sans-serif">
+  <title>Sylou Local: one door in, for this computer only; only the functions call out</title>
+  <rect x="0" y="0" width="760" height="1554" fill="#ffffff"/>
+  <defs>
+    <marker id="route-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#9ca3af"/>
+    </marker>
+    <marker id="route-blocked-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#d93025"/>
+    </marker>
+  </defs>
+  <text x="24" y="32" font-size="15" font-weight="600" fill="#1d1e30">One door in, for this computer only; only the functions call out</text>
+  <text x="24" y="52" font-size="11.5" fill="#6b7280">Sylou Local 0.8.0, with each part’s port. An arrow points from the part that asks to the part that answers;</text>
+  <text x="24" y="68" font-size="11.5" fill="#6b7280">replies travel back along it. The numbers follow one editor action, listed step by step at the bottom.</text>
+  <g>
+    <line x1="24" y1="90" x2="52" y2="90" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#route-arrow)"/>
+    <text x="60" y="94" font-size="11.5" fill="#1d1e30">a request</text>
+    <line x1="140" y1="90" x2="168" y2="90" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="6 4" marker-end="url(#route-arrow)"/>
+    <text x="176" y="94" font-size="11.5" fill="#1d1e30">only at install and update</text>
+    <line x1="352" y1="90" x2="380" y2="90" stroke="#d93025" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#route-blocked-arrow)"/>
+    <text x="388" y="94" font-size="11.5" fill="#1d1e30">blocked</text>
+    <rect x="456" y="82" width="28" height="16" rx="4" fill="#2e73b8" fill-opacity="0.12" stroke="#2e73b8" stroke-width="2"/>
+    <text x="492" y="94" font-size="11.5" fill="#1d1e30">the only way in</text>
+    <rect x="24" y="104" width="28" height="16" rx="4" fill="#2f855a" fill-opacity="0.1" stroke="#2f855a" stroke-width="1"/>
+    <text x="60" y="116" font-size="11.5" fill="#1d1e30">network with no way out</text>
+    <rect x="224" y="104" width="28" height="16" rx="4" fill="#c27c0e" fill-opacity="0.14" stroke="#c27c0e" stroke-width="1"/>
+    <text x="260" y="116" font-size="11.5" fill="#1d1e30">network with a way out</text>
+    <rect x="416" y="104" width="28" height="16" rx="4" fill="none" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="2 3"/>
+    <text x="452" y="116" font-size="11.5" fill="#1d1e30">local-only mode only</text>
+  </g>
+  <g>
+    <rect x="24" y="128" width="712" height="1008" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1"/>
+    <text x="40" y="152" font-weight="600" fill="#1d1e30">Your computer</text>
+    <text x="720" y="152" text-anchor="end" font-size="11.5" fill="#6b7280">Windows 11 or Linux; macOS untested</text>
+  </g>
+  <g>
+    <rect x="24" y="1160" width="712" height="148" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1"/>
+    <text x="80" y="1184" font-weight="600" fill="#1d1e30">The internet</text>
+  </g>
+  <g>
+    <rect x="40" y="280" width="680" height="744" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.25"/>
+    <text x="56" y="304" font-weight="600" fill="#1d1e30">Docker</text>
+    <text x="704" y="304" text-anchor="end" font-size="11.5" fill="#6b7280">privileges dropped, memory capped, read-only where possible</text>
+  </g>
+  <g>
+    <rect x="48" y="320" width="208" height="68" fill="#9ca3af" fill-opacity="0.12"/>
+    <text x="272" y="344" font-size="11.5" fill="#6b7280">frontdoor network: it only holds the port</text>
+  </g>
+  <g>
+    <rect x="48" y="388" width="664" height="488" fill="#2f855a" fill-opacity="0.1"/>
+    <text x="272" y="408" font-size="11.5" fill="#1d1e30">backend network: internal, no route to the internet,</text>
+    <text x="272" y="424" font-size="11.5" fill="#1d1e30">and the computer itself cannot reach in</text>
+  </g>
+  <g>
+    <rect x="48" y="876" width="664" height="140" fill="#c27c0e" fill-opacity="0.14"/>
+    <text x="64" y="900" font-size="11.5" fill="#1d1e30">egress network: the only way out</text>
+  </g>
+  <g fill="none" stroke="#9ca3af" stroke-width="1.25">
+    <path d="M152 240V344" marker-end="url(#route-arrow)"/>
+    <path d="M152 432V448" marker-end="url(#route-arrow)"/>
+    <path d="M248 484H272" marker-end="url(#route-arrow)"/>
+    <path d="M464 468H700V868H664" marker-end="url(#route-arrow)"/>
+    <path d="M664 852H684V500H464" marker-end="url(#route-arrow)"/>
+    <path d="M368 536V560M152 560H576"/>
+    <path d="M152 560V584" marker-end="url(#route-arrow)"/>
+    <path d="M368 560V584" marker-end="url(#route-arrow)"/>
+    <path d="M576 560V584" marker-end="url(#route-arrow)"/>
+    <path d="M368 672V712" marker-end="url(#route-arrow)"/>
+    <path d="M152 672V756H272" marker-end="url(#route-arrow)"/>
+    <path d="M576 672V756H464" marker-end="url(#route-arrow)"/>
+    <path d="M504 920V1084H464" marker-end="url(#route-arrow)"/>
+    <path d="M152 1004V1084H272" marker-end="url(#route-arrow)"/>
+    <path d="M650 920V1220" marker-end="url(#route-arrow)"/>
+    <path d="M650 1204H462V1220" marker-end="url(#route-arrow)"/>
+  </g>
+  <g fill="none" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="2 3">
+    <path d="M488 876H464" marker-end="url(#route-arrow)"/>
+    <path d="M368 920V1048" marker-end="url(#route-arrow)"/>
+  </g>
+  <g fill="none" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="6 4">
+    <path d="M64 1024V1220" marker-end="url(#route-arrow)"/>
+  </g>
+  <g fill="none" stroke="#d93025" stroke-width="1.25" stroke-dasharray="4 3">
+    <path d="M300 1120V1220" marker-end="url(#route-blocked-arrow)"/>
+  </g>
+  <g>
+    <rect x="56" y="168" width="192" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="68" y="192" font-weight="600" fill="#1d1e30">Browser</text>
+    <text x="236" y="192" text-anchor="end" font-size="11.5" fill="#6b7280">localhost:8080</text>
+    <text x="68" y="208" font-size="11.5" fill="#6b7280">Sylou’s pages: they talk</text>
+    <text x="68" y="224" font-size="11.5" fill="#6b7280">to this install only</text>
+  </g>
+  <g>
+    <rect x="488" y="168" width="216" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="500" y="192" font-weight="600" fill="#1d1e30">Install folder</text>
+    <text x="500" y="208" font-size="11.5" fill="#6b7280">settings and secret files,</text>
+    <text x="500" y="224" font-size="11.5" fill="#6b7280">readable by your account only</text>
+    <line x1="596" y1="240" x2="596" y2="280" stroke="#d1d5db" stroke-width="1.25"/>
+    <text x="604" y="264" font-size="11.5" fill="#6b7280">read-only files</text>
+  </g>
+  <g>
+    <rect x="56" y="344" width="192" height="88" rx="8" fill="#2e73b8" fill-opacity="0.12" stroke="#2e73b8" stroke-width="2" stroke-dasharray="none"/>
+    <text x="68" y="368" font-weight="600" fill="#1d1e30">Letter box</text>
+    <text x="68" y="384" font-size="11.5" fill="#1d1e30">holds the one port,</text>
+    <text x="68" y="400" font-size="11.5" fill="#1d1e30">127.0.0.1:8080 only</text>
+    <text x="68" y="416" font-size="11.5" fill="#1d1e30">passes bytes on, unread</text>
+  </g>
+  <g>
+    <rect x="56" y="448" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="68" y="472" font-weight="600" fill="#1d1e30">Front door</text>
+    <text x="236" y="472" text-anchor="end" font-size="11.5" fill="#6b7280">:8080</text>
+    <text x="68" y="488" font-size="11.5" fill="#6b7280">pages and security headers</text>
+    <text x="68" y="504" font-size="11.5" fill="#6b7280">answers localhost only</text>
+    <text x="68" y="520" font-size="11.5" fill="#6b7280">forwards 4 API paths</text>
+  </g>
+  <g>
+    <rect x="272" y="448" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="284" y="472" font-weight="600" fill="#1d1e30">Gateway</text>
+    <text x="452" y="472" text-anchor="end" font-size="11.5" fill="#6b7280">:8000</text>
+    <text x="284" y="488" font-size="11.5" fill="#6b7280">sends each call to</text>
+    <text x="284" y="504" font-size="11.5" fill="#6b7280">the right service</text>
+    <text x="284" y="520" font-size="11.5" fill="#6b7280">4 routes; the rest: 404</text>
+  </g>
+  <g>
+    <rect x="56" y="584" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="68" y="608" font-weight="600" fill="#1d1e30">Sign-in</text>
+    <text x="236" y="608" text-anchor="end" font-size="11.5" fill="#6b7280">:9999</text>
+    <text x="68" y="624" font-size="11.5" fill="#6b7280">accounts, passwords</text>
+    <text x="68" y="640" font-size="11.5" fill="#6b7280">and session tokens</text>
+    <text x="68" y="656" font-size="11.5" fill="#6b7280">sign-ups closed</text>
+  </g>
+  <g>
+    <rect x="272" y="584" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="284" y="608" font-weight="600" fill="#1d1e30">Data API</text>
+    <text x="452" y="608" text-anchor="end" font-size="11.5" fill="#6b7280">:3000</text>
+    <text x="284" y="624" font-size="11.5" fill="#6b7280">reads and writes rows</text>
+    <text x="284" y="640" font-size="11.5" fill="#6b7280">you are allowed to</text>
+    <text x="284" y="656" font-size="11.5" fill="#6b7280">rules checked by tests</text>
+  </g>
+  <g>
+    <rect x="488" y="584" width="176" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="500" y="608" font-weight="600" fill="#1d1e30">File storage</text>
+    <text x="652" y="608" text-anchor="end" font-size="11.5" fill="#6b7280">:5000</text>
+    <text x="500" y="624" font-size="11.5" fill="#6b7280">uploaded documents,</text>
+    <text x="500" y="640" font-size="11.5" fill="#6b7280">on a Docker volume</text>
+    <text x="500" y="656" font-size="11.5" fill="#6b7280">private to your account</text>
+  </g>
+  <g>
+    <rect x="272" y="712" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="284" y="736" font-weight="600" fill="#1d1e30">Database</text>
+    <text x="452" y="736" text-anchor="end" font-size="11.5" fill="#6b7280">:5432</text>
+    <text x="284" y="752" font-size="11.5" fill="#6b7280">writing, chats,</text>
+    <text x="284" y="768" font-size="11.5" fill="#6b7280">reports, on a volume</text>
+    <text x="284" y="784" font-size="11.5" fill="#6b7280">one password per role</text>
+  </g>
+  <g>
+    <text x="64" y="788" font-size="11.5" fill="#6b7280">Commands such as backup,</text>
+    <text x="64" y="804" font-size="11.5" fill="#6b7280">restore or add-user run</text>
+    <text x="64" y="820" font-size="11.5" fill="#6b7280">here briefly, then exit</text>
+  </g>
+  <g>
+    <rect x="272" y="832" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="2 3"/>
+    <text x="284" y="856" font-weight="600" fill="#1d1e30">Relay</text>
+    <text x="452" y="856" text-anchor="end" font-size="11.5" fill="#6b7280">:11434</text>
+    <text x="284" y="872" font-size="11.5" fill="#6b7280">local-only mode only:</text>
+    <text x="284" y="888" font-size="11.5" fill="#6b7280">one fixed route, to</text>
+    <text x="284" y="904" font-size="11.5" fill="#6b7280">Ollama and nothing else</text>
+  </g>
+  <g>
+    <rect x="488" y="832" width="176" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="500" y="856" font-weight="600" fill="#1d1e30">Functions</text>
+    <text x="652" y="856" text-anchor="end" font-size="11.5" fill="#6b7280">:9000</text>
+    <text x="500" y="872" font-size="11.5" fill="#6b7280">chat, editor, FLOW…</text>
+    <text x="500" y="888" font-size="11.5" fill="#6b7280">all AI calls go here</text>
+    <text x="500" y="904" font-size="11.5" fill="#6b7280">keys are read from files</text>
+  </g>
+  <g>
+    <rect x="56" y="916" width="192" height="88" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="68" y="940" font-weight="600" fill="#1d1e30">Window finder</text>
+    <text x="68" y="956" font-size="11.5" fill="#6b7280">sylou models: asks Ollama</text>
+    <text x="68" y="972" font-size="11.5" fill="#6b7280">each model’s window size</text>
+    <text x="68" y="988" font-size="11.5" fill="#6b7280">and holds no secret</text>
+  </g>
+  <text x="164" y="264" font-size="11.5" fill="#1d1e30">① http://localhost:8080, this computer only</text>
+  <text x="260" y="476" text-anchor="middle" font-size="11.5" fill="#1d1e30">②</text>
+  <text x="582" y="460" text-anchor="middle" font-size="11.5" fill="#1d1e30">③ :9000</text>
+  <text x="582" y="520" text-anchor="middle" font-size="11.5" fill="#1d1e30">④ ⑦ :8000</text>
+  <text x="512" y="948" font-size="11.5" fill="#1d1e30">⑤ Ollama :11434</text>
+  <text x="376" y="1000" font-size="11.5" fill="#6b7280">local-only route</text>
+  <text x="642" y="980" text-anchor="end" font-size="11.5" fill="#6b7280">cut in</text>
+  <text x="642" y="996" text-anchor="end" font-size="11.5" fill="#6b7280">local-only mode</text>
+  <text x="76" y="1100" font-size="11.5" fill="#6b7280">image downloads, only at</text>
+  <text x="76" y="1116" font-size="11.5" fill="#6b7280">install and update</text>
+  <text x="642" y="1152" text-anchor="end" font-size="11.5" fill="#6b7280">cloud models and web search, over https</text>
+  <g>
+    <rect x="272" y="1048" width="192" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="284" y="1072" font-weight="600" fill="#1d1e30">Ollama</text>
+    <text x="452" y="1072" text-anchor="end" font-size="11.5" fill="#6b7280">:11434</text>
+    <text x="284" y="1088" font-size="11.5" fill="#6b7280">local AI on this</text>
+    <text x="284" y="1104" font-size="11.5" fill="#6b7280">computer; text stays here</text>
+  </g>
+  <g>
+    <rect x="40" y="1220" width="156" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="52" y="1244" font-weight="600" fill="#1d1e30">Image registries</text>
+    <text x="52" y="1260" font-size="11.5" fill="#6b7280">Supabase and Sylou</text>
+    <text x="52" y="1276" font-size="11.5" fill="#6b7280">images, pinned</text>
+  </g>
+  <g>
+    <rect x="212" y="1220" width="156" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="224" y="1244" font-weight="600" fill="#1d1e30">Ollama cloud</text>
+    <text x="224" y="1260" font-size="11.5" fill="#6b7280">never reached: off,</text>
+    <text x="224" y="1276" font-size="11.5" fill="#6b7280">and refused by Sylou</text>
+  </g>
+  <g>
+    <rect x="384" y="1220" width="156" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="396" y="1244" font-weight="600" fill="#1d1e30">AI providers</text>
+    <text x="396" y="1260" font-size="11.5" fill="#6b7280">Claude, Mistral,</text>
+    <text x="396" y="1276" font-size="11.5" fill="#6b7280">DeepSeek: your keys</text>
+  </g>
+  <g>
+    <rect x="556" y="1220" width="156" height="72" rx="8" fill="none" fill-opacity="1" stroke="#9ca3af" stroke-width="1.25" stroke-dasharray="none"/>
+    <text x="568" y="1244" font-weight="600" fill="#1d1e30">Web search</text>
+    <text x="568" y="1260" font-size="11.5" fill="#6b7280">Brave, only if</text>
+    <text x="568" y="1276" font-size="11.5" fill="#6b7280">switched on (chat)</text>
+  </g>
+  <g>
+    <rect x="24" y="1332" width="712" height="198" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1"/>
+    <text x="40" y="1356" font-weight="600" fill="#1d1e30">One editor action, step by step</text>
+    <text x="40" y="1380" font-size="11.5" fill="#1d1e30">① Your browser sends the click to localhost:8080; the letter box passes it on, unread, to the front door.</text>
+    <text x="40" y="1398" font-size="11.5" fill="#1d1e30">② The front door forwards the API call to the gateway, over the backend network.</text>
+    <text x="40" y="1416" font-size="11.5" fill="#1d1e30">③ The gateway hands it to the functions.</text>
+    <text x="40" y="1434" font-size="11.5" fill="#1d1e30">④ The functions check your session with sign-in, then read your settings through the data API.</text>
+    <text x="40" y="1452" font-size="11.5" fill="#1d1e30">⑤ They send the text to the model: Ollama on this computer, or the cloud model you chose, over https.</text>
+    <text x="40" y="1470" font-size="11.5" fill="#1d1e30">⑥ The reply streams back the same way, word by word, to your browser.</text>
+    <text x="40" y="1488" font-size="11.5" fill="#1d1e30">⑦ The functions save the exchange in the database, on this computer.</text>
+    <text x="40" y="1514" font-size="11.5" fill="#6b7280">Local-only mode: the functions lose their way out, so step ⑤ can only reach Ollama, through the relay.</text>
+  </g>
+</svg>

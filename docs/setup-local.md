@@ -20,6 +20,10 @@ A few things work a little differently from a hosted Sylou:
 - There's no email: the links to set or reset a password are printed by the commands instead.
 - Share links, and the QR codes on badges, only open on your computer.
 
+The diagram below shows how the parts connect: the one way in, the networks inside Docker, and the only ways out.
+
+![Sylou Local: one door in, for this computer only; only the functions call out](assets/sylou-local-architecture.svg)
+
 ### What you'll need
 
 - **Windows 11 with Docker Desktop**, or **Linux with Docker Engine** 28.3.3 or later. macOS isn't supported yet: it may well work, but it hasn't been tested.

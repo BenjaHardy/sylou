@@ -80,7 +80,7 @@ Sylou is built on React + TypeScript on the frontend, Supabase (PostgreSQL + Edg
 
 There's no public hosted instance. To use Sylou, 2 options:
 
-- Install it locally on your own computer: Sylou Local packages Sylou for Docker. You only need to bring your own LLM API keys, and/or to use local models running through Ollama. See [**docs/setup-local.md**](docs/setup-local.md).
+- Install it locally on your own computer: Sylou Local packages Sylou for Docker. You only need to bring your own LLM API keys, and/or to use local models running through Ollama. See [**docs/setup-local.md**](docs/setup-local.md), and [how its parts connect](docs/assets/sylou-local-architecture.svg).
 
 - Deploy it on your own instance, with Supabase plus a static hosting provider for the frontend (Vercel, Cloudflare, or similar), using your own accounts. See [**docs/setup-cloud.md**](docs/setup-cloud.md).
 
