@@ -49,7 +49,7 @@ The transparency architecture, covering all the means, whats, whys, hows to achi
   <a href="https://sylou.eu/report/33fbcecf-3efb-4ed2-a59c-58bd19b4971b"><img src="https://meetsylou.eu/assets/badge-runga-ahi-radar.png" width="31%" alt="FLOW Pledge Badge for Runga Ahi: radar chart of the four pillar scores"></a>
   <a href="https://sylou.eu/report/47860893-6177-458f-bb2e-6abc25fcbd52"><img src="https://meetsylou.eu/assets/badge-antlerbranches-radar.png" width="31%" alt="FLOW Pledge Badge for The Antlerbranches: radar chart of the four pillar scores"></a>
 </p>
-<p align="center"><em>FLOW Pledge Badges from three of the maintainer's own projects: click one to open its shared report. More on <a href="https://meetsylou.eu/#examples">meetsylou.eu</a>.</em></p>
+<p align="center"><em>FLOW Pledge Badges from three personal projects: click one to open its shared report. More on <a href="https://meetsylou.eu/#examples">meetsylou.eu</a>.</em></p>
 
 ---
 
@@ -78,49 +78,47 @@ Sylou is built on React + TypeScript on the frontend, Supabase (PostgreSQL + Edg
 
 ## Try it
 
-There's no public hosted instance. The `sylou.eu` instance is maintainer-only, sign-ups are disabled. To use Sylou, 2 options:
+There's no public hosted instance. To use Sylou, 2 options:
 
-- Install it locally on your own computer: Sylou Local packages the whole of Sylou for Docker. You only need to bring your own LLM API keys, and/or to use local models running through Ollama. See [**docs/setup-local.md**](docs/setup-local.md).
+- Install it locally on your own computer: Sylou Local packages the Sylou for Docker. You only need to bring your own LLM API keys, and/or to use local models running through Ollama. See [**docs/setup-local.md**](docs/setup-local.md).
 
-- Deploy it on your own instance, with Supabase plus a static hosting provider for the frontend (Vercel, Cloudflare, or similar), using your own accounts. You bring the cloud accounts, the LLM API keys, and the domain: see [**docs/setup-cloud.md**](docs/setup-cloud.md).
-
-The FLOW analysis is a demanding request, which has been extensively tested against various models and across different edge case scenarios. To run it, it is recommended to use either GLM 5.3 and above (through Mistral API) or Claude Sonnet 5.5 and above (from Anthropic API). The FLOW analysis currently doesn't allow local models (needs further testings).
-
-The recommended LLM and settings to use for the FLOW analysis can be found in [**docs/model-configuration.md**](docs/model-configuration.md).
+- Deploy it on your own instance, with Supabase plus a static hosting provider for the frontend (Vercel, Cloudflare, or similar), using your own accounts. See [**docs/setup-cloud.md**](docs/setup-cloud.md).
 
 ---
 
 ## Does it work?
 
-When a project is analysed, the FLOW prompt examines the editor content, the creative writing tools, the chat history, the AI interactions, the provenance tags metadata and the imported documents to evaluate each of the four pillars and assign a collaboration style.
-The result is rendered as a FLOW report, which can be kept private or shared via a public URL.
+The FLOW analysis is a demanding request, which has been extensively tested against various models and across different edge case scenarios. For transparency, you can find these preliminary results in [**docs/FLOW assessment tests.xlsx**](docs/FLOW assessment tests.xlsx).
 
-If you're interested to know how it works, check Sylou's transparency mechanisms in more details in [**TRANSPARENCY.md**](TRANSPARENCY.md).
+To run a FLOW analysis, it is recommended to use either GLM 5.3 and above (through Mistral API) or Claude Sonnet 5.5 and above (from Anthropic API). The FLOW analysis currently doesn't allow local models (further testing needed). 
+The recommended LLM and settings to use for the FLOW analysis can be found in [**docs/model-configuration.md**](docs/model-configuration.md).
+
+You'll find more details on the methodology and how it works in [**TRANSPARENCY.md**](TRANSPARENCY.md), if that's of interest.
 
 ---
 
 ## Open source
 
-Sylou is open-source software released under [**AGPL-3.0**](LICENSE). The FLOW methodology is published separately under [**CC BY-SA 4.0**](LICENSE-METHODOLOGY). Anyone can inspect the code, modify it, self-host it, or adapt the methodology under the terms of those licenses.
-A precise mapping of which files fall under which license is in [**LICENSING.md**](LICENSING.md).
+Sylou code is released under [**AGPL-3.0**](LICENSE), whereas the FLOW methodology is published under [**CC BY-SA 4.0**](LICENSE-METHODOLOGY). Check [**LICENSING.md**](LICENSING.md) for a mapping of the files against these licenses.
 
-The Sylou name and logo, and the FLOW Pledge Badge format, are governed by a separate [**Trademark Policy**](TRADEMARK-POLICY.md). In short: the Sylou name is not authorized on substantively modified or competing versions. Most contribution scenarios are entirely unaffected by the trademark Policy: PRs, branches, forks, distribution packages, self-hosted deployments, and educational use are all fine, and the bias of the trademark policy is toward permission. The policy only comes into play for cases that could mislead users about what they're using.
+The Sylou name and logo as well as the FLOW Pledge Badge format are covered by a trademark. This only applies to substantively modified or commercial versions. Most scenarios should be entirely unaffected, and the bias is toward permission. If in doubt, just reach out.
 
 ---
 
 ## Contributing
 
-Contributions are welcome: code, documentation, translations, FLOW methodology observations, bug reports, ideas, conversation. Please see [**CONTRIBUTING.md**](CONTRIBUTING.md) if you want to get involved.
+Anyone willing to contribute is more than welcome to do so. Please see [**CONTRIBUTING.md**](CONTRIBUTING.md) if you want to get involved.
 
-Sylou uses the **Developer Certificate of Origin** for code contributions (`git commit -s`), and a handful of issue templates make it easy to file structured bug reports, feature requests, or FLOW methodology observations.
+Sylou uses the **Developer Certificate of Origin** for code contributions (`git commit -s`) together with some issue templates to help out when filing PRs or contributions.
 
-A note on pace: Sylou is currently maintained by one person on limited time. Reviews and responses may take longer than on a commercial or larger project. Your patience is appreciated.
+A note on pace: Sylou is maintained by one person (me!) on limited time, and so reviews and responses may take longer than on a commercial or larger project. 
+I intend to do my best to be responsive, but appreciate your patience if it ever happens that it is not the case. 
 
 ---
 
 ## Transparency and the AI Act
 
-The project's documented analysis on the EU AI Act's transparency requirements (most notably Articles 50(1) and 50(2)) is in [**docs/ai-act-position.md**](docs/ai-act-position.md). It's the project's documented position, not legal advice, and self-hosters operating Sylou for other users have their own obligations to consider.
+If useful, you may find an analysis of the EU AI Act's transparency requirements (most notably Articles 50(1) and 50(2)) in [**docs/ai-act-position.md**](docs/ai-act-position.md). It's only the project's documented position and not legal advice, self-hosters operating Sylou for other users thus retain the responsibility and need to ensure that they comply with all applicable requirements.
 
 Security issues should be reported privately: see [**SECURITY.md**](SECURITY.md).
 
@@ -128,23 +126,23 @@ Security issues should be reported privately: see [**SECURITY.md**](SECURITY.md)
 
 ## Status
 
-Sylou is in active development. Features may change, bugs exist, and you should keep your own backups of important work.
+Sylou is still in development, meaning features may change or be added, and bugs may arise. You should keep your own backups of important work.
 It's been extensively tested with small to medium-sized works, and is being tested with large-scale works (e.g. novels).
 
-It's provided as-is, without warranty of any kind. That said, it's used daily by the maintainer and is intended to be useful.
+It's provided as-is, without warranty of any kind. That said, it's used daily and is intended to be useful.
 
 ---
 
 ## Roadmap
 
-Do take a look at our Tally questionnaire, linked at the top of this file, which includes a dedicated question for feedback on possible future functionalities. The maintainer's personal priorities include means to further enrich the FLOW reports.
+Do take a look at our Tally questionnaire, linked at the top of this file, which includes a dedicated question for feedback on possible future functionalities. Personal priorities include means to further enrich the FLOW reports.
 Besides what's listed there, we're of course open to suggestions and feedback. See also [**CONTRIBUTING.md**](CONTRIBUTING.md).
 
 ---
 
 ## Note on how it was built
 
-Sylou's transparency mechanisms and FLOW methodology were designed by the maintainer, with the code largely written with AI tools under the maintainer's direction and review: initially Cursor (late 2025-early 2026) for a first, fully offline experimental prototype (separate repository); then Lovable (March-June 2026) for a scaffold of this codebase; since then Claude Code, every change reviewed by the maintainer and backed by tests, CI and DCO sign-offs. 
+Sylou's transparency mechanisms and FLOW methodology were fully human-designed, with the code largely written with AI tools under my direction and review: initially Cursor (late 2025-early 2026) for a first, fully offline experimental prototype (separate repository); then Lovable (March-June 2026) for a scaffold of this codebase; since then Claude Code, every change reviewed and backed by tests, CI and DCO sign-offs. 
 
 ---
 
