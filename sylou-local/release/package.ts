@@ -29,6 +29,7 @@ export const COPIED: [from: string, to: string][] = [
   ["sylou-local/relay.conf", "relay.conf"],
   ["sylou-local/db/roles.sql", "db/roles.sql"],
   ["sylou-local/db/jwt.sql", "db/jwt.sql"],
+  ["sylou-local/db/LICENSE-Apache-2.0.txt", "db/LICENSE-Apache-2.0.txt"],
   ["sylou-local/db/backup.sh", "db/backup.sh"],
   ["sylou-local/db/restore.sh", "db/restore.sh"],
   ["sylou-local/db/rotate.sh", "db/rotate.sh"],
