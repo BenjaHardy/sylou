@@ -44,8 +44,7 @@ through Ollama.
 
 ### FLOW report
 - Replay marks what changed at each step.
-- The 16 collaboration styles no longer carry a one-line slogan, on the style
-  card or the profile badge; The Investigator's description is shorter.
+- Various visual tweaks on the 16 collaboration styles, which no longer carry a slogan.
 - Activity time in a project's statistics is counted by the server, never
   faster than real time.
 
@@ -105,12 +104,6 @@ From 0.7.0, on a self-hosted instance (Supabase and a static host):
 6. No new required secret. `OLLAMA_URL` and `OLLAMA_MODELS` are optional
    (empty means no local models); `SYLOU_LOCAL_ONLY` is for Sylou Local
    only. If you set `SYLOU_VERSION`, set it to `v0.8.0`.
-
-Developers on the local stack: `supabase/config.toml`'s project id is now
-`sylou`, so stop a stack started before this release with
-`supabase stop --all` (your data is kept) before `supabase start`. The dev
-server listens on this computer only (`npm run dev -- --host` opens it to
-the network).
 
 Sylou Local is new: install it from the release as the guide describes;
 later releases update with `sylou update`.
