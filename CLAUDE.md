@@ -536,5 +536,5 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   disagrees with this file, this file wins)
 - `docs/setup-cloud.md`, `docs/setup-local.md` (Sylou Local, then the developer setup),
   `docs/model-configuration.md`, `docs/ai-act-position.md`
-- `TRANSPARENCY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `TRADEMARK-POLICY.md`,
+- `TRANSPARENCY.md`, `SECURITY.md`, `CONTRIBUTING.md`,
   `LICENSING.md`
