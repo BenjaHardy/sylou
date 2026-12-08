@@ -147,7 +147,7 @@ npx supabase secrets set ALLOWED_ORIGIN=https://yourdomain.com
 npx supabase secrets set SYLOU_INSTANCE_LABEL=self-hosted
 npx supabase secrets set SYLOU_INSTANCE_DOMAIN=yourdomain.com
 # If domain unknown, can be done together with step 7.6 or left unset
-npx supabase secrets set SYLOU_VERSION=v0.7.0
+npx supabase secrets set SYLOU_VERSION=v0.8.0
 git rev-parse --short HEAD
 # returns the commit hash (7 characters) to be used in the next line
 npx supabase secrets set SYLOU_COMMIT_HASH=RETURNED_COMMIT_HASH
@@ -388,7 +388,7 @@ Then when using the prompt console in your local Sylou directory:
 3. Redeploy the edge functions: `npx supabase functions deploy`.
 4. Update the version secrets:
    ```bash
-   npx supabase secrets set SYLOU_VERSION=v0.7.0  # or whatever the new release is
+   npx supabase secrets set SYLOU_VERSION=v0.8.0  # or whatever the new release is
    git rev-parse --short HEAD
    npx supabase secrets set SYLOU_COMMIT_HASH=RETURNED_COMMIT_HASH
    ```
