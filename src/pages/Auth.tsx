@@ -105,7 +105,7 @@ export default function Auth() {
             >
               meetsylou.eu
             </a>
-            . To run your own instance, see the source on{" "}
+            . To install or run your own instance, see the source on{" "}
             <a
               href="https://github.com/BenjaHardy/sylou"
               target="_blank"
