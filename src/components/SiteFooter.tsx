@@ -25,18 +25,6 @@ export function SiteFooter() {
         </a>
         .
       </p>
-      <p className="text-[10px] text-muted-foreground/80 leading-relaxed mt-1">
-        Substantively modified or competing versions of the Sylou software may not use the Sylou name or logo without permission. See the{" "}
-        <a
-          href="https://github.com/BenjaHardy/sylou/blob/main/TRADEMARK-POLICY.md"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2 hover:text-foreground"
-        >
-          trademark policy
-        </a>
-        .
-      </p>
     </footer>
   );
 }
