@@ -16,7 +16,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Trademark inquiries
     url: mailto:trademark@sylou.eu
-    about: Questions about using the Sylou name, logo, or FLOW Pledge Badges. See the Trademark Policy for details.
+    about: Questions about using the Sylou name, logo, or FLOW Pledge Badges.
 
   - name: Security vulnerabilities
     url: mailto:security@sylou.eu

@@ -55,4 +55,4 @@ often benefits from concrete examples.
 - [ ] I have indicated which FLOW pillar(s) my observation relates to
 - [ ] I have distinguished between expected and actual outcomes
 - [ ] I have redacted any sensitive information from screenshots and logs where appropriate
-- [ ] I understand that methodology changes are reviewed conservatively (see [CONTRIBUTING.md](../../CONTRIBUTING.md #methodology-contributions))
+- [ ] I understand that methodology changes are reviewed conservatively (see [CONTRIBUTING.md](https://github.com/BenjaHardy/sylou/blob/main/CONTRIBUTING.md#methodology-contributions))

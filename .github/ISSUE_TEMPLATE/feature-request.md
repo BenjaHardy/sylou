@@ -55,4 +55,4 @@ approaches once the use case is understood.
 
 - [ ] I have searched existing issues to confirm this isn't a duplicate
 - [ ] I have described the use case, not just the implementation
-- [ ] I understand that feature requests are evaluated against the project's direction and the maintainer's available time (see [CONTRIBUTING.md](../../CONTRIBUTING.md#a-note-on-pace-and-continuity))
+- [ ] I understand that feature requests are evaluated against the project's direction and the maintainer's available time (see [README.md](https://github.com/BenjaHardy/sylou/blob/main/README.md#contributing))
