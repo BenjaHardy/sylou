@@ -34,7 +34,7 @@ Docker Desktop is free for personal use, education, non-commercial open source a
 
 ### Install
 
-**1. Download the package.** From the [releases page](https://github.com/BenjaHardy/sylou/releases), download `sylou-local-<version>.zip` and `SHA256SUMS`, then check that the zip arrived intact:
+**1. Download the package.** From the [releases page](https://github.com/BenjaHardy/sylou/releases), download `sylou-local-<version>.zip` and `SHA256SUMS`, then check that the zip arrived intact. Open a terminal in the folder where the files are saved (on Windows, right-click the folder and choose **Open in Terminal**):
 
 ```powershell
 Get-FileHash sylou-local-<version>.zip    # Windows: compare with the line in SHA256SUMS
@@ -50,7 +50,9 @@ If you have the [GitHub CLI](https://cli.github.com), you can also check that th
 gh attestation verify sylou-local-<version>.zip --repo BenjaHardy/sylou
 ```
 
-**2. Unzip it** somewhere it can stay, outside OneDrive, iCloud, Dropbox or Google Drive: the folder will hold your install's secrets. Then open a terminal in the `sylou-local` folder (on Windows, right-click the folder and choose **Open in Terminal**).
+SHA256SUMS can be deleted once the zip is confirmed intact.
+
+**2. Unzip the package** somewhere it can stay, outside OneDrive, iCloud, Dropbox or Google Drive: the folder will hold your install's secrets. Then open a terminal in your new `sylou-local` folder (the inner one, that contains sylou.cmd).
 
 **3. Run the setup** with your email address:
 
@@ -68,9 +70,46 @@ The setup checks Docker and port 8080, makes your install's secrets, starts Sylo
 
 If Windows asks whether Docker may accept connections from the network, choose **Cancel**: Sylou doesn't need any. In Docker Desktop, we also recommend setting **Settings → Resources → Network → Port binding behavior** to **Localhost only**, which keeps the ports of your other containers on your computer too.
 
+**5. Settings**
+
+Before using Sylou, you still need to set up your LLMs, either cloud models through an API key (step 6 below), and/or local models through Ollama (step 7). 
+Your install keeps everything of its own in the `config` folder:
+
+- `config/settings.env` holds the port, the local models and a few switches, each explained in the file. After a change, run `.\sylou.cmd start` (see also "Everyday commands" below) in your `sylou-local` folder.
+- `config/secrets/` holds the passwords and keys made for your install, and your API keys, one file each. The setup makes this folder readable by your account only: never sync it, share it or paste it anywhere. If it may have leaked, run `.\sylou.cmd rotate`, and replace your API keys with their providers.
+
+**6. API keys**
+
+To add an API key, paste it on its own into its file in `config/secrets/`, then run `.\sylou.cmd start`. Either Mistral API key or Anthropic API key is recommended to run FLOW analyses.
+
+| File | Used for |
+|---|---|
+| `mistral_api_key` | Mistral and Z.ai models, including GLM 5.3, the default |
+| `anthropic_api_key` | Claude models |
+| `deepseek_api_key` | DeepSeek |
+| `brave_search_api_key` | Web search in the chat |
+
+After that, you can use Sylou Local with the chosen cloud models.
+
+**7. Optionally: local models (Ollama, Beta)**
+
+Sylou can use models running on your computer through [Ollama](https://ollama.com), for chat, Ask and Propose, editor actions and document summaries (not yet on Linux). They're smaller than cloud models, so expect simpler answers.
+
+1. With Ollama installed, run the following command to download a model: `ollama pull <model-name>`. `ollama list` gives a list of all available models, and `ollama rm <model-name>` can also be used to remove models 
+2. In your `sylou-local` folder, run `.\sylou.cmd models <model-name>`. It makes a copy of the model with the largest window your graphics card can run, which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
+3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste the line mentioned above in line 2 (for several models, separate them with commas).
+4. Run `.\sylou.cmd start`. Your models now appear first in the chat model picker of Sylou, in Settings.
+
+You can now use Sylou Local with the chosen local models.
+
+Ollama has no password, so keep it listening on your computer only, as it does by default: don't set `OLLAMA_HOST=0.0.0.0`, or expose it to the network. It's also worth setting `OLLAMA_NO_CLOUD=1` as an environment variable for your account, then restarting Ollama, so that a mistyped model name never ends up on Ollama's cloud ([how to set it](https://docs.ollama.com/faq)).
+
+**Local-only mode.** For the strictest privacy, `.\sylou.cmd local-only on` leaves only one route used by Ollama, on your computer. Cloud/API models, FLOW and web search then tell you they're unavailable. One small container keeps a network with a way out, because Docker needs one to publish port 8080; it only passes bytes along to Sylou, and reads none of them. `sylou local-only off` brings the cloud back.
+
 ### Everyday commands
 
-From the `sylou-local` folder, type `.\sylou.cmd <command>` on Windows, or `./sylou <command>` on Linux (below, simply `sylou`). On its own, `sylou` lists all its commands.
+From the `sylou-local` folder, type `.\sylou.cmd <command>` on Windows, or `./sylou <command>` on Linux (below, simply `sylou`). On its own, .\sylou.cmd (./sylou on Linux) lists all its commands.
+From here on, sylou stands for .\sylou.cmd in PowerShell (sylou alone also works in the Command Prompt, and ./sylou on Linux).
 
 | Command | What it does |
 |---|---|
@@ -80,7 +119,7 @@ From the `sylou-local` folder, type `.\sylou.cmd <command>` on Windows, or `./sy
 | `sylou logs [part]` | Shows the latest lines of each part's log, or of one part |
 | `sylou add-user <email>` | Creates another account, with its one-time link |
 | `sylou reset-password <email>` | Prints a one-time link to choose a new password |
-| `sylou doctor` | Checks your install and the computer around it |
+| `sylou doctor` | Checks your install and your computer for any flag |
 | `sylou backup <folder>` | Backs everything up into a new dated folder |
 | `sylou restore <backup>` | Puts a backup back (see [Backups](#backups)) |
 | `sylou update <folder>` | Backs up, then starts a new release (see [Updates](#updates)) |
@@ -89,36 +128,7 @@ From the `sylou-local` folder, type `.\sylou.cmd <command>` on Windows, or `./sy
 | `sylou rotate` | Makes new secrets for your install; everyone signs in again |
 | `sylou remove` | Deletes your install's data, keeping `config/` |
 
-The commands that can't be undone (`restore`, `rotate` and `remove`) ask you to type yes first. When Docker starts, Sylou starts with it if it was running; if you stopped it, it stays stopped.
-
-### Settings and API keys
-
-Your install keeps everything of its own in the `config` folder:
-
-- `config/settings.env` holds the port, the local models and a few switches, each explained in the file. After a change, run `sylou start`.
-- `config/secrets/` holds the passwords and keys made for your install, and your API keys, one file each. The setup makes this folder readable by your account only: never sync it, share it or paste it anywhere. If it may have leaked, run `sylou rotate`, and replace your API keys with their providers.
-
-To add an API key, paste it on its own into its file, then run `sylou start`:
-
-| File | Used for |
-|---|---|
-| `mistral_api_key` | Mistral and Z.ai models, including GLM 5.3, the default |
-| `anthropic_api_key` | Claude models |
-| `deepseek_api_key` | DeepSeek |
-| `brave_search_api_key` | Web search in the chat |
-
-### Local models (Ollama, Beta)
-
-Sylou can use models running on your computer through [Ollama](https://ollama.com), for chat, Ask and Propose, editor actions and document summaries (not yet on Linux). They're smaller than cloud models, so expect simpler answers.
-
-1. Once Ollama installed, run the following command: `ollama pull <model-name>`.
-2. In your `sylou-local` folder, run `sylou models <model-name>`. It makes a copy of the model with the largest window your graphics card can run, which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
-3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste the line mentioned above in step 2 (for several models, separate them with commas).
-4. Run `sylou start`. Your models now appear first in the chat model picker, in Settings.
-
-Ollama has no password, so keep it listening on your computer only, as it does by default: don't set `OLLAMA_HOST=0.0.0.0`, or expose it to the network. It's also worth setting `OLLAMA_NO_CLOUD=1` as an environment variable for your account, then restarting Ollama, so that a mistyped model name never ends up on Ollama's cloud ([how to set it](https://docs.ollama.com/faq)).
-
-**Local-only mode.** For the strictest privacy, `sylou local-only on` leaves only one route used by Ollama, on your computer. Cloud/API models, FLOW and web search then tell you they're unavailable. One small container keeps a network with a way out, because Docker needs one to publish port 8080; it only passes bytes along to Sylou, and reads none of them. `sylou local-only off` brings the cloud back.
+The commands that can't be undone (`restore`, `rotate` and `remove`) have to be confirmed. When Docker starts, Sylou starts with it if it was running; if you stopped it, it stays stopped.
 
 ### Backups
 
@@ -144,13 +154,13 @@ To update:
 
 1. Download and check the new zip, as when you installed.
 2. Unzip it over your `sylou-local` folder, replacing the files. Your `config` folder isn't in the zip, so your settings and secrets stay as they are.
-3. Run `sylou update D:\sylou-backups`. It makes a backup first, then downloads the new images, updates the database and runs `sylou doctor`.
+3. In your usual `sylou-local` folder, run `sylou update D:\sylou-backups` (or whichever folder holds your backups). It makes a backup first, then downloads the new images, updates the database and runs `sylou doctor`.
 
 Each release's notes say what changed, and when an update includes a security fix. Every week, the newest release's images are also scanned again for newly published flaws.
 
 ### Health check
 
-`sylou doctor` looks over your install and the computer around it: Docker's version, that Sylou only answers on this computer, Docker Desktop's port setting and the Windows firewall, Ollama, your release's age, your last backup, disk encryption, and who can read your secrets. Each finding comes with what to do about it. It never prints a secret, so its report is safe to paste into an issue if you need help (unlike anything from `config/`).
+`sylou doctor` looks over your install and computer: Docker's version, that Sylou only answers on this computer, Docker Desktop's port setting and the Windows firewall, Ollama, your release's age, your last backup, disk encryption, and who can read your secrets. Each finding comes with feedback. It never prints a secret, so its report is safe to paste into an issue if you need help (unlike anything from `config/`).
 
 ### Staying safe
 
