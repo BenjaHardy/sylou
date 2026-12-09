@@ -97,14 +97,14 @@ Sylou can use models running on your computer through [Ollama](https://ollama.co
 
 1. With Ollama installed, run the following command to download a model: `ollama pull <model-name>`. `ollama list` gives a list of all available models, and `ollama rm <model-name>` can also be used to remove models 
 2. In your `sylou-local` folder, run `.\sylou.cmd models <model-name>`. It makes a copy of the model with the largest window your graphics card can run, which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
-3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste the line mentioned above in line 2 (for several models, separate them with commas).
+3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste the line mentioned above in step 7.2 (for several models, separate them with commas).
 4. Run `.\sylou.cmd start`. Your models now appear first in the chat model picker of Sylou, in Settings.
 
 You can now use Sylou Local with the chosen local models.
 
 Ollama has no password, so keep it listening on your computer only, as it does by default: don't set `OLLAMA_HOST=0.0.0.0`, or expose it to the network. It's also worth setting `OLLAMA_NO_CLOUD=1` as an environment variable for your account, then restarting Ollama, so that a mistyped model name never ends up on Ollama's cloud ([how to set it](https://docs.ollama.com/faq)).
 
-**Local-only mode.** For the strictest privacy, `.\sylou.cmd local-only on` leaves only one route used by Ollama, on your computer. Cloud/API models, FLOW and web search then tell you they're unavailable. One small container keeps a network with a way out, because Docker needs one to publish port 8080; it only passes bytes along to Sylou, and reads none of them. `sylou local-only off` brings the cloud back.
+**Local-only mode.** For the strictest privacy, `.\sylou.cmd local-only on` leaves only one route used by Ollama, on your computer. Cloud/API models, FLOW and web search then tell you they're unavailable. One small container keeps a network with a way out, because Docker needs one to publish port 8080; it only passes bytes along to Sylou, and reads none of them. `.\sylou.cmd local-only off` brings the cloud back.
 
 ### Everyday commands
 
