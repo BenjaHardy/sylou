@@ -164,7 +164,7 @@ export const OUTPUT_BUDGETS = {
   CONTEXT_SUMMARY: { plain: 2_000, reasoning: 4_000 },
   /** editor-action: one inline rewrite of the selection. */
   EDITOR_ACTION: { plain: 4_000, reasoning: 6_000 },
-  /** analysis: the FLOW report (Structured Outputs / forced tool call) —
+  /** analysis: the FLOW report (a structured output; a tool call on DeepSeek) —
    *  one non-streamed call under a 145 s abort, so ~80 s of generation;
    *  a truncated attempt is not retried (attempt.ts). */
   FLOW: { plain: 8_192, reasoning: 24_000 },

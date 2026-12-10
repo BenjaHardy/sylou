@@ -21,12 +21,14 @@
 import {
   callLLM,
   normaliseResponse,
+  normaliseUsage,
   extractProviderError,
   isTruncatedStop,
   StructuredOutputError,
   STRUCTURED_OUTPUT_REFUSAL,
   STRUCTURED_OUTPUT_MAX_TOKENS,
   type ProviderId,
+  type TokenUsage,
 } from "../_shared/_llm.ts";
 import { repairToolOutput } from "../_shared/_repair.ts";
 import { contentLogsEnabled } from "../_shared/_debug.ts";
@@ -43,16 +45,16 @@ export function isValidPillar(p: unknown): boolean {
 }
 
 // ============================================================
-// WORKAROUND (see _repair.ts): Claude's tool_use output is
-// occasionally malformed (stringified-JSON pillars or schema
-// drift). We (1) repair stringified pillars in-place, then
-// (2) on validation failure, retry the call ONCE with a small
-// prompt nudge to shift Claude's sampling path. Repair alone
-// does NOT trigger a retry — retry only fires when validation
-// still fails after repair.
-// Remove or simplify this block if Anthropic stabilizes
-// tool_use output and the [FLOW repair]/[FLOW retry] log lines
-// stop appearing in production.
+// WORKAROUND (see _repair.ts): a report returned through a tool
+// call is occasionally malformed (stringified-JSON pillars or
+// schema drift) — today DeepSeek's route only; Claude and the
+// Mistral API answer as structured outputs. We (1) repair
+// stringified pillars in-place, then (2) on validation failure,
+// retry the call ONCE with a small prompt nudge to shift the
+// sampling path. Repair alone does NOT trigger a retry — retry
+// only fires when validation still fails after repair. The
+// retry serves every route (a structured output that is not
+// JSON takes it too); the repair goes with the last tool route.
 // ============================================================
 export type AttemptOk = {
   ok: true;
@@ -70,6 +72,12 @@ export type AttemptFail = {
    *  "analysis:schema_invalid" on the retry funnel). */
   failureLabel?: string;
 };
+
+/** The counts an attempt is billed for, from normaliseUsage()'s fold of
+ *  each provider's field names (Anthropic, OpenAI shape). */
+function billedUsage(usage: TokenUsage | undefined): AttemptFail["usage"] {
+  return { input_tokens: usage?.input_tokens, output_tokens: usage?.output_tokens };
+}
 
 /** Everything attemptFlowCall used to close over, made explicit.
  *  jsonResponse MUST be the handler's own closure (it carries the
@@ -177,6 +185,9 @@ export async function attemptFlowCall(
         : undefined,
     );
   } catch (e) {
+    // normaliseResponse threw before returning its usage: fold the raw
+    // reply's own counts the same way, to bill this attempt.
+    const failedUsage = billedUsage(normaliseUsage(rawData?.usage));
     if (e instanceof StructuredOutputError) {
       // The message can quote model output (JSON parse errors), so it is
       // logged with the raw response only when content logs are on.
@@ -195,7 +206,7 @@ export async function attemptFlowCall(
         // retrying would just spend more tokens and mask the refusal.
         return {
           ok: false,
-          usage: { input_tokens: rawData?.usage?.input_tokens, output_tokens: rawData?.usage?.output_tokens },
+          usage: failedUsage,
           noRetry: true,
           failureLabel: "analysis:refusal",
           errorResponse: jsonResponse(
@@ -210,7 +221,7 @@ export async function attemptFlowCall(
       if (e.code === STRUCTURED_OUTPUT_MAX_TOKENS) {
         return {
           ok: false,
-          usage: { input_tokens: rawData?.usage?.input_tokens, output_tokens: rawData?.usage?.output_tokens },
+          usage: failedUsage,
           noRetry: true,
           failureLabel: "analysis:max_tokens",
           errorResponse: jsonResponse(
@@ -225,7 +236,7 @@ export async function attemptFlowCall(
     }
     return {
       ok: false,
-      usage: { input_tokens: rawData?.usage?.input_tokens, output_tokens: rawData?.usage?.output_tokens },
+      usage: failedUsage,
       errorResponse: jsonResponse(
         { error: "AI analysis returned unexpected format. Please try again." },
         502,
@@ -234,10 +245,7 @@ export async function attemptFlowCall(
   }
 
   const toolCall = normalised.toolCalls.find((tc) => tc.name === SUBMIT_FLOW_TOOL.name);
-  const usage = {
-    input_tokens: normalised.usage?.input_tokens,
-    output_tokens: normalised.usage?.output_tokens,
-  };
+  const usage = billedUsage(normalised.usage);
 
   if (!toolCall?.arguments) {
     console.error("No tool_use block found in response", {

@@ -121,9 +121,9 @@ const FLOW_RESULT = {
   ],
 };
 
-/** The model's answer through the forced report tool (Mistral shape). */
-const flowReply = (args: Record<string, unknown>) =>
-  jsonReply({ toolCalls: [{ id: "call-1", name: "submit_flow_analysis", arguments: args }] });
+/** The model's answer as a structured output: the report object is the
+ *  reply's text (Mistral shape). */
+const flowReply = (args: Record<string, unknown>) => jsonReply({ content: JSON.stringify(args) });
 
 /** The report row the handler stored. */
 const storedReport = (backend: ReturnType<typeof fakeBackend>) =>
@@ -281,7 +281,7 @@ Deno.test("an unlisted requested model: 400 before the writing is read or a prov
 
 // ── The report ───────────────────────────────────────────────────────────
 
-Deno.test("a FLOW run: one forced report-tool call, the report stored by the service-role client, billed to the caller", async () => {
+Deno.test("a FLOW run: one structured-output call, the report stored by the service-role client, billed to the caller", async () => {
   const { res, backend, provider } = await send(post(ANALYSE), {
     env: {
       SYLOU_INSTANCE_LABEL: "staging",
@@ -294,8 +294,14 @@ Deno.test("a FLOW run: one forced report-tool call, the report stored by the ser
   assertEquals(res.status, 200);
   const body = await res.json();
 
+  // The report held to the report tool's schema, at the model's reasoning
+  // effort, with no tool on the wire.
   assertEquals(provider.calls.length, 1);
-  assertEquals(provider.calls[0].forceTool, "submit_flow_analysis");
+  const [call] = provider.calls;
+  assertEquals(
+    [call.json_schema?.name, call.mistral_effort, call.tools],
+    ["submit_flow_analysis", "high", undefined],
+  );
 
   // The report: this project, the model that ran, the operator's generator
   // info, and no user id (a report reaches its owner through the project).
@@ -326,6 +332,16 @@ Deno.test("a FLOW run: one forced report-tool call, the report stored by the ser
   assertEquals(billing?.client, "admin");
   assertEquals(billing?.steps[0][1], { user_uuid: "u-1", amount: body.tokens_used });
   assertEquals(body.budget_remaining, null);
+});
+
+Deno.test("a FLOW run on DeepSeek, which offers no structured output: the report comes through the report tool", async () => {
+  const { res, provider } = await send(post({ ...ANALYSE, model: "deepseek-v4-flash" }), {
+    env: { DEEPSEEK_API_KEY: "deepseek-key" },
+    replies: [jsonReply({ toolCalls: [{ id: "call-1", name: "submit_flow_analysis", arguments: FLOW_RESULT }] })],
+  });
+  assertEquals(res.status, 200);
+  const [call] = provider.calls;
+  assertEquals([call.tools?.[0].function.name, call.json_schema], ["submit_flow_analysis", undefined]);
 });
 
 Deno.test("every read goes through the caller's client, and the run never touches the writing summary log or the conversation memory", async () => {
@@ -382,15 +398,20 @@ Deno.test("an invalid first answer is retried once with a nudge; the report is s
   assertEquals(backend.calls.filter((c) => c.target === "rpc:increment_tokens_used").map((c) => c.client), ["admin", "admin"]);
 });
 
-Deno.test("an answer cut off at the output limit: no retry, 502, and the attempt billed as analysis:max_tokens", async () => {
-  const cutOff = Response.json({ choices: [{ message: { role: "assistant", content: "" }, finish_reason: "length" }] });
+Deno.test("an answer cut off at the output limit: no retry, 502, and the attempt billed as analysis:max_tokens with its counts", async () => {
+  const cutOff = Response.json({
+    choices: [{ message: { role: "assistant", content: "{\"summary\": \"A short" }, finish_reason: "length" }],
+    usage: { prompt_tokens: 900, completion_tokens: 100 },
+  });
   const { res, backend, provider } = await send(post(ANALYSE), { replies: [cutOff] });
   assertEquals(res.status, 502);
   assertEquals(await res.json(), { error: "Analysis output was truncated. Please try again or use a smaller project." });
   assertEquals(provider.calls.length, 1);
-  assertEquals(writes(backend.calls).map(([client, table, values]) => [client, table, (values as { function_name: string }).function_name]), [
-    ["user", "token_usage", "analysis:max_tokens"],
-  ]);
+  const billed = writes(backend.calls).map(([client, table, values]) => {
+    const row = values as { function_name: string; input_tokens: number; output_tokens: number };
+    return [client, table, row.function_name, row.input_tokens, row.output_tokens];
+  });
+  assertEquals(billed, [["user", "token_usage", "analysis:max_tokens", 900, 100]]);
 });
 
 Deno.test("a report that cannot be stored: 500, and the run is not billed as a success", async () => {

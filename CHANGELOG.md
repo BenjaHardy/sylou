@@ -43,6 +43,9 @@ through Ollama.
 - The FLOW analysis still needs one of the recommended cloud models.
 
 ### FLOW report
+- On Mistral API models (GLM 5.3 among them), the report is asked for as a
+  structured output, as on Claude: analyses that failed, or came back with a
+  pillar missing, now complete.
 - Replay marks what changed at each step.
 - Various visual tweaks on the 16 collaboration styles, which no longer carry a slogan.
 - Activity time in a project's statistics is counted by the server, never

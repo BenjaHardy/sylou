@@ -1,7 +1,7 @@
 // Deno unit tests for sanitizeAnthropicSchema, the body translators and
 // fetchWithTimeout.
 // Run with: deno test supabase/functions/_shared/_llm.test.ts
-import { assertEquals, assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assertEquals, assert, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   extractDeltaText,
   extractProviderError,
@@ -21,9 +21,14 @@ import {
   providerFor,
   ProviderTimeoutError,
   sanitizeAnthropicSchema,
+  STRUCTURED_OUTPUT_MAX_TOKENS,
+  STRUCTURED_OUTPUT_PARSE_FAIL,
+  StructuredOutputError,
+  supportsStructuredOutputs,
   toAnthropicBody,
   toOpenAIBody,
   type LLMMessage,
+  type ProviderId,
 } from "./_llm.ts";
 
 Deno.test("no-op: allowlisted-only schema round-trips structurally identical", () => {
@@ -146,7 +151,7 @@ Deno.test("toAnthropicBody: json_schema.name is kept internally but NOT forwarde
   assert(!("name" in fmt), "name must NOT appear in output_config.format — Anthropic rejects it");
 });
 
-// --- tool_choice threading (P2-3): forceTool must reach both provider bodies ---
+// --- tool_choice threading (P2-3) ---
 
 const SAMPLE_TOOL = {
   type: "function" as const,
@@ -157,21 +162,7 @@ const SAMPLE_TOOL = {
   },
 };
 
-Deno.test("toOpenAIBody: forceTool emits the named-function tool_choice object", () => {
-  const body = toOpenAIBody({
-    model: "mistral-large-3",
-    messages: [{ role: "user", content: "hi" }],
-    max_tokens: 100,
-    tools: [SAMPLE_TOOL],
-    forceTool: "submit_flow_report",
-  });
-  assertEquals(body.tool_choice, {
-    type: "function",
-    function: { name: "submit_flow_report" },
-  });
-});
-
-Deno.test("toOpenAIBody: tools without forceTool default to auto", () => {
+Deno.test("toOpenAIBody: tools default to auto", () => {
   const body = toOpenAIBody({
     model: "deepseek-v4-flash",
     messages: [{ role: "user", content: "hi" }],
@@ -181,7 +172,7 @@ Deno.test("toOpenAIBody: tools without forceTool default to auto", () => {
   assertEquals(body.tool_choice, "auto");
 });
 
-Deno.test("toOpenAIBody: explicit tool_choice is respected when not forcing", () => {
+Deno.test("toOpenAIBody: an explicit tool_choice is respected", () => {
   const body = toOpenAIBody({
     model: "mistral-large-3",
     messages: [{ role: "user", content: "hi" }],
@@ -197,7 +188,7 @@ Deno.test("toOpenAIBody: no tools -> neither tools nor tool_choice in body", () 
     model: "mistral-large-3",
     messages: [{ role: "user", content: "hi" }],
     max_tokens: 100,
-    forceTool: "submit_flow_report",
+    tool_choice: "none",
   });
   assert(!("tools" in body));
   assert(!("tool_choice" in body));
@@ -214,40 +205,13 @@ Deno.test("toOpenAIBody: reasoning_effort is emitted at any explicit level and o
   assert(!("reasoning_effort" in toOpenAIBody({ model: "mistral-large-2512", messages: [], max_tokens: 10 })));
 });
 
-Deno.test("toAnthropicBody: forceTool + disableParallelToolUse sets the flag", () => {
+Deno.test("toAnthropicBody: json_schema path sends no tools/tool_choice even when given both", () => {
   const body = toAnthropicBody({
     model: "claude-sonnet-4-6",
     messages: [{ role: "user", content: "hi" }],
     max_tokens: 100,
     tools: [SAMPLE_TOOL],
-    forceTool: "submit_flow_report",
-    disableParallelToolUse: true,
-  });
-  assertEquals(body.tool_choice, {
-    type: "tool",
-    name: "submit_flow_report",
-    disable_parallel_tool_use: true,
-  });
-});
-
-Deno.test("toAnthropicBody: forceTool alone omits disable_parallel_tool_use", () => {
-  const body = toAnthropicBody({
-    model: "claude-sonnet-4-6",
-    messages: [{ role: "user", content: "hi" }],
-    max_tokens: 100,
-    tools: [SAMPLE_TOOL],
-    forceTool: "submit_flow_report",
-  });
-  assertEquals(body.tool_choice, { type: "tool", name: "submit_flow_report" });
-});
-
-Deno.test("toAnthropicBody: json_schema path sends no tools/tool_choice even with forceTool", () => {
-  const body = toAnthropicBody({
-    model: "claude-sonnet-4-6",
-    messages: [{ role: "user", content: "hi" }],
-    max_tokens: 100,
-    tools: [SAMPLE_TOOL],
-    forceTool: "submit_flow_report",
+    tool_choice: "none",
     json_schema: { name: "flow", schema: { type: "object", properties: {} } },
   });
   assert(!("tools" in body));
@@ -701,4 +665,73 @@ Deno.test("Ollama: its streamed reasoning is a thinking signal, and its errors a
     extractProviderError("ollama", 404, JSON.stringify({ error: { message: "model 'x' not found" } })),
     "Ollama: model 'x' not found",
   );
+});
+
+// ── Structured outputs on the Mistral API (2026-12) ─────────────────────
+
+const STRUCTURED = { structuredOutputName: "submit_flow_analysis" };
+const REPORT = { summary: "s" };
+const REPORT_CALL = [{ id: "structured-output", name: "submit_flow_analysis", arguments: REPORT }];
+/** A Mistral reply: a string, or a reasoning model's chunk array. */
+const mistralReply = (content: unknown, finish = "stop") => ({
+  choices: [{ message: { role: "assistant", content }, finish_reason: finish }],
+  usage: { prompt_tokens: 12, completion_tokens: 34 },
+});
+
+Deno.test("supportsStructuredOutputs: Anthropic and the Mistral API; DeepSeek and a local server answer through a tool call", () => {
+  const providers: ProviderId[] = ["anthropic", "mistral", "deepseek", "ollama"];
+  assertEquals(providers.map((p) => supportsStructuredOutputs(p)), [true, true, false, false]);
+});
+
+Deno.test("toOpenAIBody: json_schema becomes a strict response_format, sent without the tools", () => {
+  const schema = { type: "object", properties: { summary: { type: "string" } } };
+  const base = { model: "zai-glm-5-3", messages: [{ role: "user" as const, content: "hi" }], max_tokens: 100 };
+  const body = toOpenAIBody({
+    ...base,
+    tools: [SAMPLE_TOOL],
+    tool_choice: "none",
+    json_schema: { name: "submit_flow_analysis", schema },
+  });
+  assertEquals(body.response_format, {
+    type: "json_schema",
+    json_schema: { name: "submit_flow_analysis", schema, strict: true },
+  });
+  assert(!("tools" in body));
+  assert(!("tool_choice" in body));
+  assert(!("response_format" in toOpenAIBody(base)));
+});
+
+Deno.test("normaliseResponse: a structured output becomes the same synthetic call in both wire shapes, thinking left out", () => {
+  // Thinking that is itself JSON: read along with the answer, the parse would fail.
+  const answers: Array<[ProviderId, unknown]> = [
+    ["mistral", mistralReply(JSON.stringify(REPORT))],
+    ["mistral", mistralReply([
+      { type: "thinking", thinking: [{ type: "text", text: "{\"draft\": true}" }] },
+      { type: "text", text: JSON.stringify(REPORT) },
+    ])],
+    ["anthropic", {
+      content: [{ type: "thinking", thinking: "{\"draft\": true}" }, { type: "text", text: JSON.stringify(REPORT) }],
+      stop_reason: "end_turn",
+    }],
+  ];
+  for (const [provider, raw] of answers) {
+    assertEquals(normaliseResponse(provider, raw, STRUCTURED).toolCalls, REPORT_CALL);
+  }
+  // Only when asked: elsewhere the same reply stays plain text.
+  assertEquals(normaliseResponse("mistral", mistralReply(JSON.stringify(REPORT))).toolCalls, []);
+});
+
+Deno.test("normaliseResponse (OpenAI shape): a structured output cut at the limit, empty, or not JSON throws its tagged error", () => {
+  const cases: Array<[string, string, string]> = [
+    ["{\"summary\":", "length", STRUCTURED_OUTPUT_MAX_TOKENS],
+    ["", "stop", STRUCTURED_OUTPUT_PARSE_FAIL],
+    ["Here is the report.", "stop", STRUCTURED_OUTPUT_PARSE_FAIL],
+  ];
+  for (const [content, finish, code] of cases) {
+    const error = assertThrows(
+      () => normaliseResponse("mistral", mistralReply(content, finish), STRUCTURED),
+      StructuredOutputError,
+    );
+    assertEquals(error.code, code);
+  }
 });
