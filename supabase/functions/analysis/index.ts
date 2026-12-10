@@ -564,8 +564,9 @@ ${writePillarNotice}`;
     }
 
     // Score integrity (engineering-standards §5): a pillar score must be a
-    // number in [0, 5] or null. Schema enforcement varies by provider (forced
-    // tool-calling relies on prompt compliance), so normalize here — BEFORE
+    // number in [0, 5] or null. Schema enforcement varies by provider (the
+    // Anthropic sanitizer drops numeric bounds, and DeepSeek's tool call
+    // relies on prompt compliance), so normalize here — BEFORE
     // the similarity cap below, which must compare against a real number —
     // and disclose every change in flow_meta. Number() keeps half-points
     // intact ("4.5" → 4.5) and, unlike parseFloat, rejects trailing garbage
