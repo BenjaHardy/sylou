@@ -4,7 +4,8 @@
 // the token_usage history row — RLS user client — and the budget
 // counter — service-role RPC — and never throws into the caller's
 // prepared error response) and, through the `llm` seam, the attempt
-// outcomes: a valid tool call, the retry funnel, and the deterministic
+// outcomes: a valid report (a tool call or a structured output), the
+// retry funnel, and the deterministic
 // failures (refusal, max_tokens / "length") that must NOT be retried.
 // Fakes follow the persist.test.ts pattern.
 // Run with: deno task test  (from supabase/functions/)
@@ -43,14 +44,15 @@ function reply(body: unknown, status = 200, record?: LlmArgs[]): NonNullable<Att
   };
 }
 
-/** OpenAI-shape (Mistral) completion: optional tool call, finish reason, usage. */
-function mistralBody(opts: { toolArgs?: unknown; finish: string; text?: string }) {
+/** OpenAI-shape completion (DeepSeek, Mistral): optional tool call, the
+ *  content (text, or a reasoning model's chunk array), finish reason, usage. */
+function openAIBody(opts: { toolArgs?: unknown; finish: string; content?: string | unknown[] }) {
   return {
     choices: [{
       finish_reason: opts.finish,
       message: {
         role: "assistant",
-        content: opts.text ?? "",
+        content: opts.content ?? "",
         ...(opts.toolArgs !== undefined
           ? { tool_calls: [{ id: "t1", function: { name: SUBMIT_FLOW_TOOL.name, arguments: JSON.stringify(opts.toolArgs) } }] }
           : {}),
@@ -63,14 +65,14 @@ function mistralBody(opts: { toolArgs?: unknown; finish: string; text?: string }
 function attemptDeps(llm: AttemptDeps["llm"], overrides: Partial<AttemptDeps> = {}): AttemptDeps {
   return {
     baseLlmArgs: {
-      model: "zai-glm-5-3",
+      model: "deepseek-v4-flash",
       messages: [{ role: "system", content: "SYS" }, { role: "user", content: "USER" }],
       max_tokens: 100,
     },
     systemPromptTemplate: "SYS",
     userPrompt: "USER",
-    flowModel: "zai-glm-5-3",
-    provider: "mistral",
+    flowModel: "deepseek-v4-flash",
+    provider: "deepseek",
     temperature: 0,
     useStructuredOutputs: false,
     projectId: "p-1",
@@ -85,7 +87,7 @@ async function errorOf(res: Response): Promise<string> {
 }
 
 Deno.test("attemptFlowCall: a valid tool call is ok, with the provider usage and no repaired pillars", async () => {
-  const r = await attemptFlowCall(1, attemptDeps(reply(mistralBody({ toolArgs: VALID_ARGS, finish: "tool_calls" }))));
+  const r = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ toolArgs: VALID_ARGS, finish: "tool_calls" }))));
   assert(r.ok);
   assertEquals(r.flowResult.summary, "s");
   assertEquals(r.repairedPillars, []);
@@ -93,7 +95,7 @@ Deno.test("attemptFlowCall: a valid tool call is ok, with the provider usage and
 });
 
 Deno.test("attemptFlowCall: a reply cut at the ceiling with no tool call is NOT retried (tool-calling path)", async () => {
-  const r = await attemptFlowCall(1, attemptDeps(reply(mistralBody({ finish: "length", text: "…thinking…" }))));
+  const r = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ finish: "length", content: "…thinking…" }))));
   assert(!r.ok);
   assertEquals(r.noRetry, true);
   assertEquals(r.failureLabel, "analysis:max_tokens");
@@ -103,19 +105,19 @@ Deno.test("attemptFlowCall: a reply cut at the ceiling with no tool call is NOT 
 });
 
 Deno.test("attemptFlowCall: a tool call cut mid-arguments (pillars missing, finish length) is NOT retried either", async () => {
-  const r = await attemptFlowCall(1, attemptDeps(reply(mistralBody({ toolArgs: { summary: "s" }, finish: "length" }))));
+  const r = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ toolArgs: { summary: "s" }, finish: "length" }))));
   assert(!r.ok);
   assertEquals(r.noRetry, true);
   assertEquals(r.failureLabel, "analysis:max_tokens");
 });
 
 Deno.test("attemptFlowCall: a complete reply with no tool call, or with invalid pillars, stays on the retry funnel", async () => {
-  const noTool = await attemptFlowCall(1, attemptDeps(reply(mistralBody({ finish: "stop", text: "prose instead of a tool call" }))));
+  const noTool = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ finish: "stop", content: "prose instead of a tool call" }))));
   assert(!noTool.ok);
   assertEquals(noTool.noRetry, undefined);
   assert((await errorOf(noTool.errorResponse)).includes("unexpected format"));
 
-  const badPillars = await attemptFlowCall(1, attemptDeps(reply(mistralBody({ toolArgs: { summary: "s" }, finish: "stop" }))));
+  const badPillars = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ toolArgs: { summary: "s" }, finish: "stop" }))));
   assert(!badPillars.ok);
   assertEquals(badPillars.noRetry, undefined);
   assert((await errorOf(badPillars.errorResponse)).includes("could not be completed"));
@@ -123,7 +125,7 @@ Deno.test("attemptFlowCall: a complete reply with no tool call, or with invalid 
 
 Deno.test("attemptFlowCall: attempt 1 sends baseLlmArgs as-is; attempt 2 rebuilds the messages with the nudge", async () => {
   const seen: LlmArgs[] = [];
-  const deps = attemptDeps(reply(mistralBody({ toolArgs: VALID_ARGS, finish: "tool_calls" }), 200, seen));
+  const deps = attemptDeps(reply(openAIBody({ toolArgs: VALID_ARGS, finish: "tool_calls" }), 200, seen));
   await attemptFlowCall(1, deps);
   await attemptFlowCall(2, deps);
   assertEquals(seen.length, 2);
@@ -161,6 +163,38 @@ Deno.test("attemptFlowCall: Structured Outputs refusal and max_tokens are the de
   assertEquals(cut.noRetry, true);
   assertEquals(cut.failureLabel, "analysis:max_tokens");
   assertEquals(cut.usage, { input_tokens: 5, output_tokens: 99 });
+});
+
+// The Mistral API answers as a structured output too, in the OpenAI shape:
+// the report is the reply's text and the counts are prompt/completion tokens.
+const MISTRAL = { flowModel: "zai-glm-5-3", provider: "mistral" as const, useStructuredOutputs: true };
+
+Deno.test("attemptFlowCall: a Mistral structured output is the report, read from its text chunk, thinking left out", async () => {
+  const content = [
+    { type: "thinking", thinking: [{ type: "text", text: "{\"draft\": true}" }] },
+    { type: "text", text: JSON.stringify(VALID_ARGS) },
+  ];
+  const r = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ finish: "stop", content })), MISTRAL));
+  assert(r.ok);
+  assertEquals(r.flowResult, VALID_ARGS);
+  assertEquals(r.repairedPillars, []);
+  assertEquals(r.usage, { input_tokens: 10, output_tokens: 20 });
+});
+
+Deno.test("attemptFlowCall: a Mistral structured output cut at the ceiling is NOT retried, and its counts are billed", async () => {
+  const r = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ finish: "length", content: "{\"summary\":" })), MISTRAL));
+  assert(!r.ok);
+  assertEquals(r.noRetry, true);
+  assertEquals(r.failureLabel, "analysis:max_tokens");
+  assertEquals(r.usage, { input_tokens: 10, output_tokens: 20 });
+});
+
+Deno.test("attemptFlowCall: a Mistral reply that is not JSON stays on the retry funnel, and its counts are billed", async () => {
+  const r = await attemptFlowCall(1, attemptDeps(reply(openAIBody({ finish: "stop", content: "Here is the report." })), MISTRAL));
+  assert(!r.ok);
+  assertEquals(r.noRetry, undefined);
+  assert((await errorOf(r.errorResponse)).includes("unexpected format"));
+  assertEquals(r.usage, { input_tokens: 10, output_tokens: 20 });
 });
 
 // --- billFailedAttempt ------------------------------------------------------

@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.5";
-import { callLLM, providerFor, providerConfigured } from "../_shared/_llm.ts";
+import { callLLM, providerFor, providerConfigured, supportsStructuredOutputs } from "../_shared/_llm.ts";
 import { annotateWritingWithProvenance } from "../_shared/_provenance.ts";
 import { FLOW_TEMPERATURE, resolveTemperature } from "../_shared/_temperatures.ts";
 import {
@@ -440,13 +440,16 @@ ${writePillarNotice}`;
       });
     }
 
-    // Anthropic Sonnet 4.6 / Opus 4.7+ support Structured Outputs (GA, no
-    // beta header). This is the proper fix for the stringified-pillar bug:
-    // the JSON object is returned in response.content[0].text and is
-    // schema-validated server-side. We branch only the request shape — the
-    // synthesized tool-call wrapper in normaliseResponse keeps downstream
-    // code identical to the tool_use path.
-    const useStructuredOutputs = provider === "anthropic";
+    // Structured Outputs wherever the provider offers them (Anthropic, and
+    // the Mistral API through response_format): the report comes back as one
+    // JSON object held to SUBMIT_FLOW_TOOL's schema — the fix for pillars
+    // returned as stringified JSON, by Claude's tool_use first and by GLM
+    // 5.3's tool calls on the Mistral API in 2026-12. Only the request shape
+    // branches: the synthesized tool-call wrapper in normaliseResponse keeps
+    // downstream code identical to the tool path, which DeepSeek keeps,
+    // unforced: deepseek-v4-flash's thinking mode 400-rejects a named
+    // tool_choice, so the call relies on the prompt.
+    const useStructuredOutputs = supportsStructuredOutputs(provider);
 
     const baseLlmArgs = useStructuredOutputs
       ? {
@@ -461,8 +464,10 @@ ${writePillarNotice}`;
             schema: SUBMIT_FLOW_TOOL.input_schema as Record<string, unknown>,
           },
           temperature,
+          // Each provider's own reasoning knob; callLLM forwards only that one.
           thinking,
           effort,
+          mistral_effort: mistralEffort,
           timeoutMs: 145_000, // hosted request-idle limit is 150s — fail in-contract before the platform 504
         }
       : {
@@ -480,10 +485,7 @@ ${writePillarNotice}`;
               parameters: SUBMIT_FLOW_TOOL.input_schema,
             },
           }],
-          forceTool: SUBMIT_FLOW_TOOL.name,
-          disableParallelToolUse: true,
           temperature,
-          mistral_effort: mistralEffort,
           timeoutMs: 145_000, // hosted request-idle limit is 150s — fail in-contract before the platform 504
         };
 
@@ -562,8 +564,9 @@ ${writePillarNotice}`;
     }
 
     // Score integrity (engineering-standards §5): a pillar score must be a
-    // number in [0, 5] or null. Schema enforcement varies by provider (forced
-    // tool-calling relies on prompt compliance), so normalize here — BEFORE
+    // number in [0, 5] or null. Schema enforcement varies by provider (the
+    // Anthropic sanitizer drops numeric bounds, and DeepSeek's tool call
+    // relies on prompt compliance), so normalize here — BEFORE
     // the similarity cap below, which must compare against a real number —
     // and disclose every change in flow_meta. Number() keeps half-points
     // intact ("4.5" → 4.5) and, unlike parseFloat, rejects trailing garbage

@@ -1,20 +1,22 @@
 // ============================================================
-// Canonical Claude tool_use repair helper.
+// Canonical FLOW report repair helper.
 //
 // Single source of truth, imported via `../_shared/_repair.ts` by:
-//   supabase/functions/analysis/index.ts
+//   supabase/functions/analysis/attempt.ts
 //
 // (Not used by chat/, editor-action/, or context-prompt/ — those
-// don't drive Claude tool_use responses through schema validation.)
+// don't drive tool-call responses through schema validation.)
 //
-// WORKAROUND: Claude's tool_use occasionally returns pillar
-// fields as stringified JSON instead of nested objects. This
-// layer normalizes the response before schema validation runs.
+// WORKAROUND: a report returned through a tool call occasionally
+// carries pillar fields as stringified JSON instead of nested
+// objects (Claude's tool_use first, GLM 5.3's tool calls in
+// 2026-12). This layer normalizes the response before schema
+// validation runs. Claude and the Mistral API now answer FLOW as
+// structured outputs held to the schema, where the layer should
+// stay inert; DeepSeek still answers through a tool call.
 //
-// If/when Anthropic stabilizes tool_use output, this layer
-// should become inert (no repairs applied per run) and can
-// eventually be removed. Grep the logs for "[FLOW repair]" to
-// see whether it is still doing any work.
+// It can go once no FLOW route uses a tool call. Grep the logs
+// for "[FLOW repair]" to see whether it is still doing any work.
 //
 // This is NOT a permanent architectural decision — it is a
 // targeted fix for an upstream model bug. Do not generalize.

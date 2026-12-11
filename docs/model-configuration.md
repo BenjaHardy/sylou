@@ -284,6 +284,7 @@ Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`)
 - **Z.ai GLM 5.3**: Reasoning-only. `reasoning_effort` accepts "low" | "high" | "max"; omitting the field means the model's own default ("max"), and reasoning cannot be disabled.
 - **Mistral Magistral models**: Reason natively; reject `reasoning_effort` parameter (not currently in Sylou's registry but worth noting if added).
 - **Anthropic Structured Outputs**: Strips most JSON Schema constraints (`maxItems`, `minLength`, `maximum`, etc.). Schema sanitizer in `_llm.ts` handles this transparently.
+- **Mistral API structured outputs**: FLOW sends its report schema as `response_format` (`json_schema`, `strict: true`) with no tools, and without the Anthropic sanitizer.
 - **Ollama (OpenAI-compatible `/v1`)**: Ignores `num_ctx` and `tool_choice` in the request, and drops what overflows the window without an error. Sylou reads the window from `/api/show`, sizes every call, and offers no tools on a final call instead of `tool_choice: none`. A thinking model's reasoning arrives in a `reasoning` field, and a stream reports its token usage only when asked (`stream_options.include_usage`).
 
 ---
@@ -350,6 +351,7 @@ The below applies to models reached by API, and does not apply to Ollama local m
         thinking / effort / reasoning_effort are present and correct.
         max_tokens is scaled appropriately when reasoning is on.
         For Mistral at temperature: 0, top_p: 1 is auto-injected (avoids greedy-sampling errors).
+        For FLOW on an Anthropic or Mistral API model, the report schema goes out as a structured output (output_config.format / response_format) with no tools, and a test analysis returns all four pillars. FLOW asks every Mistral API model for a structured output, so a new one must pass this check before it is offered for FLOW.
 
 ---
 

@@ -59,6 +59,15 @@ export function providerFor(modelId: string): ProviderId {
   return "mistral";
 }
 
+/** True when the provider can answer as a JSON object held to a schema (a
+ *  structured output): Anthropic through `output_config.format`, the Mistral
+ *  API through `response_format` with `strict` (checked on each of Sylou's
+ *  Mistral API models, 2026-12). DeepSeek and a local Ollama server answer
+ *  through a tool call instead. */
+export function supportsStructuredOutputs(provider: ProviderId): boolean {
+  return provider === "anthropic" || provider === "mistral";
+}
+
 export function endpointFor(provider: KeyedProvider): string {
   if (provider === "anthropic") return "https://api.anthropic.com/v1/messages";
   if (provider === "deepseek") return "https://api.deepseek.com/v1/chat/completions";
@@ -130,8 +139,6 @@ export function toAnthropicBody(opts: {
   max_tokens: number;
   tools?: LLMTool[];
   stream?: boolean;
-  forceTool?: string;
-  disableParallelToolUse?: boolean;
   tool_choice?: "auto" | "none";
   temperature?: number;
   json_schema?: { name: string; schema: Record<string, unknown> };
@@ -244,13 +251,7 @@ export function toAnthropicBody(opts: {
       description: t.function.description,
       input_schema: t.function.parameters,
     }));
-    if (opts.forceTool) {
-      body.tool_choice = {
-        type: "tool",
-        name: opts.forceTool,
-        ...(opts.disableParallelToolUse ? { disable_parallel_tool_use: true } : {}),
-      };
-    } else if (opts.tool_choice === "none") {
+    if (opts.tool_choice === "none") {
       body.tool_choice = { type: "none" };
     }
   }
@@ -384,11 +385,13 @@ export function toOpenAIBody(opts: {
   tools?: LLMTool[];
   stream?: boolean;
   tool_choice?: "auto" | "none";
-  forceTool?: string;
   temperature?: number;
   reasoning_effort?: MistralEffort;
   /** Mistral's cache routing hint (CacheHint.key); never sent to DeepSeek. */
   prompt_cache_key?: string;
+  /** Mistral's structured output; callLLM passes it only where
+   *  supportsStructuredOutputs() holds. */
+  json_schema?: { name: string; schema: Record<string, unknown> };
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: opts.model,
@@ -398,13 +401,16 @@ export function toOpenAIBody(opts: {
   };
   if (opts.stream) body.stream = true;
   if (opts.prompt_cache_key) body.prompt_cache_key = opts.prompt_cache_key;
-  if (opts.tools && opts.tools.length > 0) {
+  if (opts.json_schema) {
+    // The answer itself is the JSON object, held to the schema (`strict`),
+    // so the request carries no tools, as on the Anthropic path.
+    body.response_format = {
+      type: "json_schema",
+      json_schema: { name: opts.json_schema.name, schema: opts.json_schema.schema, strict: true },
+    };
+  } else if (opts.tools && opts.tools.length > 0) {
     body.tools = opts.tools;
-    // Named forcing (OpenAI form, supported by both Mistral and DeepSeek)
-    // wins over the plain mode; "auto" stays the default with tools present.
-    body.tool_choice = opts.forceTool
-      ? { type: "function", function: { name: opts.forceTool } }
-      : opts.tool_choice ?? "auto";
+    body.tool_choice = opts.tool_choice ?? "auto";
   }
   if (opts.temperature !== undefined) body.temperature = opts.temperature;
   // Only emit when truthy — never send `reasoning_effort: null` or
@@ -435,9 +441,10 @@ export interface NormalisedResponse {
 }
 
 /**
- * Tagged error codes the Anthropic Structured-Outputs path can throw via
- * normaliseResponse, so callers can route them through their existing
- * error/retry pipelines without string-matching.
+ * Tagged error codes the structured-output path (Anthropic, Mistral) can
+ * throw via normaliseResponse, so callers can route them through their
+ * existing error/retry pipelines without string-matching. A refusal is
+ * Anthropic's alone.
  */
 export const STRUCTURED_OUTPUT_REFUSAL = "STRUCTURED_OUTPUT_REFUSAL";
 export const STRUCTURED_OUTPUT_PARSE_FAIL = "STRUCTURED_OUTPUT_PARSE_FAIL";
@@ -451,6 +458,45 @@ export class StructuredOutputError extends Error {
     this.code = code;
     this.raw = raw;
   }
+}
+
+/** A structured answer as the synthetic call to `name` that downstream code
+ *  reads exactly like a tool call (`toolCalls[0].arguments`). `text` is the
+ *  answer's text only, thinking left out. Throws a tagged
+ *  StructuredOutputError when the reply was cut at the output limit, is
+ *  empty, or is not JSON. */
+function structuredOutputCall(
+  name: string,
+  text: string,
+  stopReason: string | null,
+  raw: unknown,
+): NormalisedResponse["toolCalls"][number] {
+  if (isTruncatedStop(stopReason)) {
+    throw new StructuredOutputError(
+      STRUCTURED_OUTPUT_MAX_TOKENS,
+      "Structured output was truncated by max_tokens.",
+      raw,
+    );
+  }
+  const trimmed = text.trim();
+  if (!trimmed) {
+    throw new StructuredOutputError(
+      STRUCTURED_OUTPUT_PARSE_FAIL,
+      "Structured Outputs returned no text block.",
+      raw,
+    );
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch (e) {
+    throw new StructuredOutputError(
+      STRUCTURED_OUTPUT_PARSE_FAIL,
+      `Structured Outputs text was not valid JSON: ${(e as Error).message}`,
+      raw,
+    );
+  }
+  return { id: "structured-output", name, arguments: parsed };
 }
 
 // ── Raw provider-response shapes ──────────────────────────────────────────
@@ -586,36 +632,7 @@ export function normaliseResponse(
           raw,
         );
       }
-      if (stopReason === "max_tokens") {
-        throw new StructuredOutputError(
-          STRUCTURED_OUTPUT_MAX_TOKENS,
-          "Structured output was truncated by max_tokens.",
-          raw,
-        );
-      }
-      const trimmed = text.trim();
-      if (!trimmed) {
-        throw new StructuredOutputError(
-          STRUCTURED_OUTPUT_PARSE_FAIL,
-          "Structured Outputs returned no text block.",
-          raw,
-        );
-      }
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(trimmed);
-      } catch (e) {
-        throw new StructuredOutputError(
-          STRUCTURED_OUTPUT_PARSE_FAIL,
-          `Structured Outputs text was not valid JSON: ${(e as Error).message}`,
-          raw,
-        );
-      }
-      toolCalls.push({
-        id: "structured-output",
-        name: opts.structuredOutputName,
-        arguments: parsed,
-      });
+      toolCalls.push(structuredOutputCall(opts.structuredOutputName, text, stopReason, raw));
     }
     return {
       text,
@@ -646,6 +663,12 @@ export function normaliseResponse(
         arguments: safeJSON(tc.function?.arguments ?? "{}"),
       }))
     : [];
+  const stopReason = r.choices?.[0]?.finish_reason ?? null;
+  // Structured output (Mistral): the answer's text, reasoning chunks already
+  // left out by textFromContent, becomes the same synthetic call as above.
+  if (opts?.structuredOutputName) {
+    toolCalls.push(structuredOutputCall(opts.structuredOutputName, text, stopReason, raw));
+  }
   // Echo back ONLY the contract fields — never the provider's raw message.
   // Response messages arrive decorated with extra fields (GLM 5.2 via the
   // Mistral API adds `index`), and Mistral's third-party serving stack
@@ -676,7 +699,7 @@ export function normaliseResponse(
       ...(echoToolCalls.length ? { tool_calls: echoToolCalls } : {}),
     },
     usage,
-    stopReason: r.choices?.[0]?.finish_reason ?? null,
+    stopReason,
     stopDetails: null,
   };
 }
@@ -845,16 +868,15 @@ export async function callLLM(opts: {
   max_tokens: number;
   tools?: LLMTool[];
   stream?: boolean;
-  forceTool?: string;
-  /** With forceTool: on Anthropic, also sends tool_choice.disable_parallel_tool_use
-   *  so exactly one call to the forced tool comes back. The OpenAI path sends no
-   *  equivalent — named forcing already yields a single call there. */
-  disableParallelToolUse?: boolean;
-  /** Plain mode when tools are present and forceTool is not set: "auto" is
-   *  the default on both paths; "none" keeps the tool list on the wire while
-   *  forbidding calls (OpenAI path verbatim, Anthropic as {type: "none"}). */
+  /** With tools present: "auto" is the default on both paths; "none" keeps
+   *  the tool list on the wire while forbidding calls (OpenAI path verbatim,
+   *  Anthropic as {type: "none"}). */
   tool_choice?: "auto" | "none";
   temperature?: number;
+  /** A structured output: the answer is a JSON object held to this schema,
+   *  with no tools on the wire. Only for providers where
+   *  supportsStructuredOutputs() holds; read the answer back with
+   *  normaliseResponse(…, { structuredOutputName }). */
   json_schema?: { name: string; schema: Record<string, unknown> };
   thinking?: boolean;
   effort?: ClaudeEffort;
@@ -875,22 +897,17 @@ export async function callLLM(opts: {
 }): Promise<Response> {
   const provider = providerFor(opts.model);
   const { url, headers } = connectionFor(provider);
-  // Both translators consume tools/tool_choice/forceTool from the spread and
-  // ignore the other path's knobs; only per-provider quirks are gated here.
+  // Both translators consume tools/tool_choice from the spread and ignore
+  // the other path's knobs; only per-provider quirks are gated here.
   let body: Record<string, unknown> =
     provider === "anthropic"
       ? toAnthropicBody({ ...opts })
       : toOpenAIBody({
           ...opts,
-          // DeepSeek quirk: deepseek-v4-flash runs in thinking mode, which
-          // rejects a NAMED tool_choice with HTTP 400 "Thinking mode does not
-          // support this tool_choice". Fall back to the plain default ("auto"
-          // when tools are present) — prompt-level compliance, the pre-forcing
-          // behavior. Mistral keeps real named forcing.
-          forceTool: provider === "deepseek" ? undefined : opts.forceTool,
           // Anthropic-only `effort` is intentionally NOT forwarded here.
           reasoning_effort: provider === "mistral" ? opts.mistral_effort : undefined,
           prompt_cache_key: provider === "mistral" ? opts.cache?.key : undefined,
+          json_schema: supportsStructuredOutputs(provider) ? opts.json_schema : undefined,
         });
   // Ollama quirks: the model's name on the server, thinking off, usage on streams.
   if (provider === "ollama") body = ollamaBody(body);

@@ -304,15 +304,17 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   on a local model (`context-prompt/local.ts`) do the same for the reply
   call, checked before the summary call runs; that summary call gets no
   stored summary and writes a fresh one for the request (§4).
-- **FLOW structured output**: for Anthropic, `analysis` uses **Structured
-  Outputs** (json_schema) plus a repair-then-retry loop (`_repair.ts` fixes
-  Claude's occasional stringified-pillar output; one retry on validation
-  failure). Mistral uses forced tool-calling for the same schema (named
-  `tool_choice`); **DeepSeek falls back to `tool_choice: "auto"`** —
-  deepseek-v4-flash runs in thinking mode, which 400-rejects a named
-  `tool_choice` ("Thinking mode does not support this tool_choice"), so it
-  relies on prompt compliance (`callLLM` gates this per-provider). All
-  converge through `normaliseResponse`.
+- **FLOW structured output**: `analysis` uses **Structured Outputs** wherever
+  the provider offers them (`supportsStructuredOutputs` in `_llm.ts`):
+  Anthropic (`json_schema`) and, since 2026-12, the Mistral API
+  (`response_format`, strict), after GLM 5.3's forced tool calls started
+  returning stringified pillars. A repair-then-retry loop covers every path
+  (`_repair.ts` fixes stringified-pillar output; one retry on validation
+  failure). DeepSeek still answers through the report tool, with
+  **`tool_choice: "auto"`** — deepseek-v4-flash runs in thinking mode, which
+  400-rejects a named `tool_choice` ("Thinking mode does not support this
+  tool_choice"), so it relies on prompt compliance. All converge through
+  `normaliseResponse`.
 - Per-model knobs live in `supabase/functions/_shared/`:
   - `_temperatures.ts` — `{FLOW,CHAT,EDITOR,CONTEXT}_TEMPERATURE` tables
     + `NO_TEMPERATURE_MODELS` (Opus 4.7 and later, Sonnet 5.5 and Fable 5.1
