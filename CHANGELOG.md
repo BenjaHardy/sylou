@@ -13,6 +13,9 @@ through Ollama.
   it, renew its secrets, add accounts and check its health (`sylou doctor`).
   Windows 11 with Docker Desktop, or Linux with Docker Engine; macOS is
   untested. See [docs/setup-local.md](docs/setup-local.md).
+- `sylou models <model>` gives an Ollama model the largest context window
+  your graphics card runs (32k, 16k or 8k). If Ollama refuses a size, it
+  says why and tries the next, and leaves no copy behind.
 - Your writing stays on your computer: Sylou answers on one port that only
   this computer can reach, everything that stores or reads your writing sits
   on an internal network with no route to the internet, secrets are made at
