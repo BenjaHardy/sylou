@@ -354,9 +354,8 @@ function Get-OllamaFacts($Settings) {
         try {
             $shown = Invoke-RestMethod -Uri "$here/api/show" -Method Post -TimeoutSec 10 -ErrorAction Stop `
                 -Body (ConvertTo-Json @{ model = $name }) -ContentType "application/json"
-            foreach ($property in $shown.model_info.PSObject.Properties) {
-                if ($property.Name -match "context_length$") { $model.contextLength = [int]$property.Value }
-            }
+            # The model's own window (num_ctx), not the one it was trained for.
+            if ("$($shown.parameters)" -match "(?m)^num_ctx\s+(\d+)") { $model.contextLength = [int]$Matches[1] }
             if ($shown.details.family -eq "cloud" -or "$($shown.capabilities)" -match "cloud") { $model.cloud = $true }
         } catch { }
         $facts.models += $model
@@ -582,8 +581,8 @@ function Invoke-Models($Settings, [string[]]$Arguments) {
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Name the model to make a window for, for example: models mistral-nemo"
     }
-    Write-Step "Looking for the largest window that runs on the graphics card"
-    Write-Note "This makes a copy per size and loads it, so it takes a few minutes."
+    Write-Step "Looking for the largest window this computer runs fast enough"
+    Write-Note "This makes a copy per size, loads it and times it, so it takes a few minutes."
     Invoke-Compose $Settings @("run", "--rm", "models", "window", $Arguments[0]) | Out-Null
 }
 
@@ -699,7 +698,7 @@ Sylou Local
   backup <folder>          everything you have written, into a folder you pick
   restore <folder>         a backup, back into this install
   update <folder>          back up, then start the new version
-  models <model>           the largest window that runs on your graphics card
+  models <model>           the largest window your computer runs fast enough
   rotate                   new secrets for this install
   local-only on|off        this computer and nothing else
   remove                   delete this install's data (not its settings)

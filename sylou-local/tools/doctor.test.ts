@@ -118,7 +118,7 @@ Deno.test("Ollama: not running is fine; open to the network is not", () => {
       reachable: true,
       noCloud: true,
       listeners: [{ address: "0.0.0.0", port: 11434 }],
-      models: [{ name: "sylou-nemo-16k", contextLength: 16384, onGpu: true }],
+      models: [{ name: "sylou-nemo-16k", contextLength: 16384 }],
     },
   }, {}, NOW);
   assertEquals(of(open, "ollama-door")!.verdict, "act");
@@ -133,7 +133,7 @@ Deno.test("a running Ollama is shown with its version, which the report keeps", 
       version: "0.13.1",
       noCloud: true,
       listeners: [{ address: "127.0.0.1", port: 11434 }],
-      models: [{ name: "sylou-nemo-16k", contextLength: 16384, onGpu: true }],
+      models: [{ name: "sylou-nemo-16k", contextLength: 16384 }],
     },
   }, {}, NOW);
   const line = of(running, "ollama-version")!;
@@ -150,7 +150,7 @@ Deno.test("a running Ollama is shown with its version, which the report keeps", 
   assertEquals(of(checks({ ...HEALTHY, ollama: { reachable: false } }, {}, NOW), "ollama-version"), undefined);
 });
 
-Deno.test("a model that does not fit the graphics card, or has no window, is worth a line", () => {
+Deno.test("a model with no window of its own is worth a line", () => {
   const found = checks({
     ...HEALTHY,
     ollama: {
@@ -158,9 +158,9 @@ Deno.test("a model that does not fit the graphics card, or has no window, is wor
       noCloud: false,
       listeners: [{ address: "127.0.0.1", port: 11434 }],
       models: [
-        { name: "sylou-nemo-16k", contextLength: 16384, onGpu: true },
-        { name: "big-one", contextLength: 32768, onGpu: false },
-        { name: "plain", onGpu: true },
+        { name: "sylou-nemo-16k", contextLength: 16384 },
+        { name: "big-one", contextLength: 32768 },
+        { name: "plain" },
       ],
     },
   }, {}, NOW);
@@ -168,8 +168,22 @@ Deno.test("a model that does not fit the graphics card, or has no window, is wor
   assertStringIncludes(of(found, "ollama-cloud")!.todo!, "OLLAMA_NO_CLOUD");
   const models = of(found, "models")!;
   assertEquals(models.verdict, "watch");
-  assertStringIncludes(models.found, "3 listed");
+  assertEquals(models.found, "3 listed, 1 without a window of their own");
   assertStringIncludes(models.todo!, "sylou models");
+  assertStringIncludes(models.todo!, "takes no extra disk space");
+
+  // Where a model sits is no reason for a line: only its window is.
+  const windowed = checks({
+    ...HEALTHY,
+    ollama: {
+      reachable: true,
+      noCloud: true,
+      listeners: [{ address: "127.0.0.1", port: 11434 }],
+      models: [{ name: "sylou-qwen4-64k", contextLength: 65536 }],
+    },
+  }, {}, NOW);
+  assertEquals(of(windowed, "models")!.verdict, "ok");
+  assertEquals(of(windowed, "models")!.todo, undefined);
 });
 
 Deno.test("an install that has never been backed up is told to", () => {
@@ -253,7 +267,7 @@ Deno.test("a secret that reached the facts is still not printed", () => {
       noCloud: true,
       listeners: [{ address: "127.0.0.1", port: 11434 }],
       // Someone's idea of a model name, with a key in it.
-      models: [{ name: "sb_publishable_AbCdEf123456789", contextLength: 8192, onGpu: true }],
+      models: [{ name: "sb_publishable_AbCdEf123456789", contextLength: 8192 }],
     },
   }, {}, NOW);
   const report = render(found);

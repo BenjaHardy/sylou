@@ -11,14 +11,22 @@ import {
   assertStringIncludes,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
+  about,
   copyName,
+  DEEP_READ_FROM,
+  DEEP_READ_TOKENS,
+  filler,
   findWindow,
   fitsOnCard,
   type LoadedModel,
+  LONGEST_READ_SECONDS,
   models,
   type Ollama,
   ollamaAt,
   OllamaRefused,
+  placement,
+  READ_TEST_TOKENS,
+  readingSpeed,
   REASON_LENGTH,
   shorten,
   SLOW_TOKENS_PER_SECOND,
@@ -26,9 +34,24 @@ import {
   WINDOWS,
 } from "./models.ts";
 
-/** An Ollama with a graphics card of a size we decide. */
-function fakeOllama(options: { fitsUpTo: number; speed?: number; size?: number }) {
+/** An Ollama on a computer whose graphics card and speeds we decide. */
+function fakeOllama(options: {
+  /** The largest window that sits wholly on the card; a larger one sits partly in memory. */
+  fitsUpTo: number;
+  /** The share on the card of a window larger than that: half, unless said. */
+  spill?: number;
+  /** Writing speed in tokens a second: 40 wholly on the card and 3 otherwise, unless said. */
+  speed?: number;
+  /** Reading speed for a window and a prompt of so many tokens: 2,000 a second, unless said. */
+  reads?: (window: number, promptTokens: number) => number;
+  /** The window the model was trained for, as Ollama says it. */
+  trained?: number;
+  /** Ollama says nothing about how fast it went. */
+  untimed?: boolean;
+  size?: number;
+}) {
   const calls: string[] = [];
+  const prompts: { name: string; tokens: number }[] = [];
   let loaded: LoadedModel[] = [];
   const made = new Set<string>();
   const size = options.size ?? 8_000_000_000;
@@ -38,6 +61,7 @@ function fakeOllama(options: { fitsUpTo: number; speed?: number; size?: number }
       calls.push("tags");
       return Promise.resolve(["mistral-nemo:latest"]);
     },
+    trainedWindow: () => Promise.resolve(options.trained),
     loaded: () => {
       calls.push("loaded");
       return Promise.resolve([...loaded]);
@@ -52,13 +76,23 @@ function fakeOllama(options: { fitsUpTo: number; speed?: number; size?: number }
       made.add(name);
       return Promise.resolve();
     },
-    warm: (name) => {
+    generate: (name, prompt, predict) => {
       calls.push(`warm ${name}`);
       const window = Number(name.match(/-(\d+)k$/)?.[1] ?? 0) * 1024;
       const onCard = window <= options.fitsUpTo;
-      loaded = [{ name: `${name}:latest`, size, size_vram: onCard ? size : Math.floor(size / 2) }];
-      const speed = options.speed ?? (onCard ? 40 : 3);
-      return Promise.resolve({ eval_count: speed * 2, eval_duration: 2_000_000_000 });
+      const share = onCard ? 1 : options.spill ?? 0.5;
+      loaded = [{ name: `${name}:latest`, size, size_vram: Math.floor(size * share) }];
+      const tokens = Math.round(prompt.length / 4);
+      prompts.push({ name, tokens });
+      if (options.untimed) return Promise.resolve({});
+      const writes = options.speed ?? (onCard ? 40 : 3);
+      const reads = options.reads?.(window, tokens) ?? 2_000;
+      return Promise.resolve({
+        eval_count: predict,
+        eval_duration: (predict / writes) * 1_000_000_000,
+        prompt_eval_count: tokens,
+        prompt_eval_duration: (tokens / reads) * 1_000_000_000,
+      });
     },
     remove: (name) => {
       calls.push(`remove ${name}`);
@@ -66,38 +100,143 @@ function fakeOllama(options: { fitsUpTo: number; speed?: number; size?: number }
       return Promise.resolve();
     },
   };
-  return { ollama, calls, made };
+  return { ollama, calls, made, prompts };
 }
 
 Deno.test("a copy is named for its model and its window", () => {
   assertEquals(copyName("mistral-nemo", 16384), "sylou-mistral-nemo-16k");
   assertEquals(copyName("mistral-nemo:latest", 8192), "sylou-mistral-nemo-8k");
   assertEquals(copyName("library/gemma4:12b", 32768), "sylou-gemma4-32k");
+  assertEquals(copyName("qwen4:35b-a3b", 131072), "sylou-qwen4-128k");
 });
 
-Deno.test("fitting the card means all of it is on the card", () => {
+Deno.test("where a model sits is read from what Ollama says it put on the card", () => {
+  assertEquals(placement({ name: "x", size: 100, size_vram: 100 }), { onCard: 1, inMemory: 0 });
+  assertEquals(placement({ name: "x", size: 100, size_vram: 30 }), { onCard: 0.3, inMemory: 70 });
+  assertEquals(placement({ name: "x", size: 100 }), { onCard: 0, inMemory: 100 });
+  assertEquals(placement(undefined), undefined);
   assert(fitsOnCard({ name: "x", size: 100, size_vram: 100 }));
   assert(!fitsOnCard({ name: "x", size: 100, size_vram: 60 }));
-  assert(!fitsOnCard({ name: "x", size: 100 }));
   assert(!fitsOnCard(undefined));
 });
 
-Deno.test("speed is read from what the generation said about itself", () => {
+Deno.test("both speeds are read from what the generation said about itself", () => {
   assertEquals(tokensPerSecond({ eval_count: 40, eval_duration: 2_000_000_000 }), 20);
   assertEquals(tokensPerSecond({ eval_count: 0, eval_duration: 1 }), undefined);
   assertEquals(tokensPerSecond({}), undefined);
+  assertEquals(readingSpeed({ prompt_eval_count: 4_000, prompt_eval_duration: 8_000_000_000 }), 500);
+  assertEquals(readingSpeed({ prompt_eval_count: 4_000 }), undefined);
 });
 
-Deno.test("the largest window that fits is the one kept", async () => {
+Deno.test("the test text is made up, about the size asked, and never starts the same way twice", () => {
+  const first = filler(READ_TEST_TOKENS, "sylou-x-32k a");
+  const second = filler(READ_TEST_TOKENS, "sylou-x-32k b");
+  assert(first.startsWith("Timing test sylou-x-32k a.\n"), first.slice(0, 40));
+  assert(first.split("\n")[0] !== second.split("\n")[0]);
+  // About four characters a token, and not much more than asked for.
+  assert(first.length >= READ_TEST_TOKENS * 4, `${first.length} characters`);
+  assert(first.length < READ_TEST_TOKENS * 4 + 200, `${first.length} characters`);
+  assert(first.endsWith("Now write a short story about the river and the mill."));
+});
+
+Deno.test("a duration is said the way people say it", () => {
+  assertEquals(about(4), "a few seconds");
+  assertEquals(about(33), "about 30 seconds");
+  assertEquals(about(138), "about 2 minutes");
+  assertEquals(about(275), "about 5 minutes");
+});
+
+Deno.test("the largest window fast enough is the one kept", async () => {
   const { ollama, calls, made } = fakeOllama({ fitsUpTo: 16384 });
   const { chosen, attempts } = await findWindow(ollama, "mistral-nemo", WINDOWS, () => {});
 
   assertEquals(chosen?.name, "sylou-mistral-nemo-16k");
-  assertEquals(attempts.map((attempt) => attempt.window), [32768, 16384]);
-  // The one that did not fit was taken away again; the one that did stayed.
+  assertEquals(attempts.map((attempt) => attempt.window), [131072, 65536, 32768, 16384]);
+  assertEquals(attempts.map((attempt) => attempt.tooSlow), ["writing", "writing", "writing", undefined]);
+  // The ones too slow were taken away again; the one kept stayed.
   assert(calls.includes("remove sylou-mistral-nemo-32k"));
   assert(!calls.includes("remove sylou-mistral-nemo-16k"));
   assertEquals([...made], ["sylou-mistral-nemo-16k"]);
+});
+
+Deno.test("a model mostly in the computer's memory is kept when it is fast enough", async () => {
+  // Qwen4 35B-A3B under Unsloth Studio on a 12 GB laptop card: most of it in
+  // memory, yet about 55 tokens a second written and 476 read.
+  const { ollama, made } = fakeOllama({ fitsUpTo: 0, spill: 0.3, speed: 55, reads: () => 1_000 });
+  const lines: string[] = [];
+  const { chosen } = await findWindow(ollama, "qwen4:35b-a3b", WINDOWS, (line) => lines.push(line));
+
+  assertEquals(chosen?.name, "sylou-qwen4-128k");
+  assertEquals(chosen?.onCard, 0.3);
+  const said = lines.join("\n");
+  assertStringIncludes(said, "  writes about 55 tokens a second, reads about 1000 a second");
+  assertStringIncludes(said, "  about 30% of it is on the graphics card, and about 6 GB of it in the computer's memory");
+  assertStringIncludes(said, "  fast enough: a full window reads in about 2 minutes");
+  assertEquals([...made], ["sylou-qwen4-128k"]);
+});
+
+Deno.test("a window that takes too long to read is not kept, and a smaller one is tried", async () => {
+  // 128k at 600 a second is about 3.6 minutes; 64k is under 2.
+  const { ollama } = fakeOllama({ fitsUpTo: 0, spill: 0.3, speed: 55, reads: () => 600 });
+  const lines: string[] = [];
+  const { chosen, attempts } = await findWindow(ollama, "qwen4:35b-a3b", WINDOWS, (line) => lines.push(line));
+
+  assertEquals(chosen?.name, "sylou-qwen4-64k");
+  assertEquals(attempts[0].tooSlow, "reading");
+  assert(131072 / 600 > LONGEST_READ_SECONDS && 65536 / 600 <= LONGEST_READ_SECONDS);
+  assertStringIncludes(lines.join("\n"), "  a full window would take about 4 minutes to read (2.5 minutes at most); removing it");
+});
+
+Deno.test("from 64k up, reading is timed again further into the window", async () => {
+  // Fast on a short text, slower on a long one: 128k and 64k fail the second test.
+  const { ollama, prompts } = fakeOllama({
+    fitsUpTo: 0,
+    spill: 0.3,
+    speed: 55,
+    reads: (_window, tokens) => (tokens > READ_TEST_TOKENS * 2 ? 400 : 1_000),
+  });
+  const { chosen, attempts } = await findWindow(ollama, "qwen4:35b-a3b", WINDOWS, () => {});
+
+  assertEquals(chosen?.name, "sylou-qwen4-32k");
+  assertEquals(attempts.map((attempt) => [attempt.window, Math.round(attempt.readsPerSecond ?? 0)]), [
+    [131072, 400],
+    [65536, 400],
+    [32768, 1_000],
+  ]);
+  // The long test ran only where the window is 64k or more, and the short one everywhere.
+  const long = prompts.filter((prompt) => prompt.tokens >= DEEP_READ_TOKENS).map((prompt) => prompt.name);
+  assertEquals(long, ["sylou-qwen4-128k", "sylou-qwen4-64k"]);
+  assert(DEEP_READ_FROM === 65536);
+  assertEquals(prompts.filter((prompt) => prompt.name === "sylou-qwen4-32k").length, 1);
+});
+
+Deno.test("no window larger than the model was trained for is tried", async () => {
+  const { ollama, calls } = fakeOllama({ fitsUpTo: 16384, trained: 32768 });
+  const lines: string[] = [];
+  const { chosen, attempts, trained } = await findWindow(ollama, "mistral-nemo", WINDOWS, (line) => lines.push(line));
+
+  assertEquals(trained, 32768);
+  assertEquals(attempts.map((attempt) => attempt.window), [32768, 16384]);
+  assertEquals(chosen?.name, "sylou-mistral-nemo-16k");
+  assert(lines.includes("mistral-nemo was trained for windows up to 32k, so larger ones are not tried"), lines.join("\n"));
+  assert(!calls.some((call) => call.includes("-128k") || call.includes("-64k")));
+});
+
+Deno.test("with none of a model on the card, one size too slow is enough to stop", async () => {
+  const { ollama, made } = fakeOllama({ fitsUpTo: 0, spill: 0, speed: 3 });
+  const { chosen, attempts } = await findWindow(ollama, "big-one", WINDOWS, () => {});
+  assertEquals(chosen, undefined);
+  assertEquals(attempts.length, 1);
+  assertEquals([...made], []);
+});
+
+Deno.test("when Ollama says nothing about speed, only a copy wholly on the card is kept", async () => {
+  const { ollama } = fakeOllama({ fitsUpTo: 16384, untimed: true });
+  const lines: string[] = [];
+  const { chosen, attempts } = await findWindow(ollama, "mistral-nemo", WINDOWS, (line) => lines.push(line));
+  assertEquals(chosen?.name, "sylou-mistral-nemo-16k");
+  assertEquals(attempts.length, 4);
+  assertStringIncludes(lines.join("\n"), "Ollama did not say how fast it was; removing it");
 });
 
 Deno.test("every copy is unloaded before a size is measured (A0's trap)", async () => {
@@ -120,11 +259,12 @@ Deno.test("every copy is unloaded before a size is measured (A0's trap)", async 
   );
 });
 
-Deno.test("a model that only the processor can hold is not kept", async () => {
+Deno.test("a model too slow at every size is not kept", async () => {
   const { ollama, made } = fakeOllama({ fitsUpTo: 0 });
   const { chosen, attempts } = await findWindow(ollama, "big-one", WINDOWS, () => {});
   assertEquals(chosen, undefined);
-  assertEquals(attempts.length, 3);
+  // Half of it was on the card each time, so every smaller size was worth a try.
+  assertEquals(attempts.length, WINDOWS.length);
   assertEquals([...made], []);
 });
 
@@ -156,6 +296,8 @@ const OUT_OF_MEMORY =
 interface Refusals {
   /** The largest window that loads fully on the card. */
   fitsUpTo?: number;
+  /** The window the model was trained for: 32k, unless said. */
+  trained?: number;
   /** What Ollama says when it will not load the copy with this window. */
   refuseLoad?: (window: number) => string | undefined;
   /** What Ollama says when it will not make the copy with this window. */
@@ -195,6 +337,12 @@ function ollamaOverHttp(options: Refusals) {
       case "/api/ps":
         seen("ps");
         return answer(200, { models: loaded });
+      case "/api/show":
+        seen(`show ${model}`);
+        return answer(200, {
+          parameters: "",
+          model_info: { "general.architecture": "qwen4exp", "qwen4exp.context_length": options.trained ?? 32768 },
+        });
       case "/api/create": {
         if (!body.from) {
           seen(`create ${model} the older way`);
@@ -219,7 +367,17 @@ function ollamaOverHttp(options: Refusals) {
         if (refusal) return answer(500, { error: refusal });
         const onCard = window <= (options.fitsUpTo ?? 0);
         loaded = [{ name: `${model}:latest`, size, size_vram: onCard ? size : size / 2 }];
-        return answer(200, { model, response: "ok", done: true, eval_count: onCard ? 80 : 6, eval_duration: 2_000_000_000 });
+        // Read at 1,000 tokens a second; written at 40 a second on the card, 3 off it.
+        const read = Math.round(String(body.prompt).length / 4);
+        return answer(200, {
+          model,
+          response: "ok",
+          done: true,
+          prompt_eval_count: read,
+          prompt_eval_duration: read * 1_000_000,
+          eval_count: onCard ? 80 : 6,
+          eval_duration: 2_000_000_000,
+        });
       }
       case "/api/delete":
         seen(`remove ${model}`);
@@ -290,7 +448,9 @@ Deno.test("when Ollama will load no copy, the command says why and leaves nothin
   assertEquals(run.code, 1);
   // Every size was tried, each with Ollama's reason.
   assertEquals(run.out.split("\n").filter((line) => line.startsWith("  Ollama said: ")).length, 3);
-  assertStringIncludes(run.err, "models: none of 32k, 16k, 8k ran on the graphics card.");
+  assertStringIncludes(run.err, "models: none of 32k, 16k, 8k can be used on this computer.");
+  // Nothing was too slow: every size was refused, and that is what is said.
+  assert(!run.err.includes("a reply needs"), run.err);
   assertStringIncludes(run.err, `models: the last reason Ollama gave: ${shorten(OUT_OF_MEMORY)}`);
   assertStringIncludes(run.err, "another program using the graphics card (another AI app, a game)");
   assertStringIncludes(run.err, `Close it, then run \`sylou models ${BASE}\` again.`);
@@ -384,4 +544,37 @@ Deno.test("a larger window refused and a smaller one kept: the other program is 
   const plain = await printed(() => models([BASE], { fetcher: ollamaOverHttp({ fitsUpTo: 16384 }).fetcher }));
   assertEquals(plain.code, 0);
   assert(!plain.out.includes("refused"), plain.out);
+});
+
+Deno.test("the copy kept is said to take no extra disk space, although `ollama list` shows its size", async () => {
+  const run = await printed(() => models([BASE], { fetcher: ollamaOverHttp({ fitsUpTo: 32768 }).fetcher }));
+  assertEquals(run.code, 0);
+  assertStringIncludes(
+    run.out,
+    `sylou-qwen4-32k is a second name for ${BASE}: it uses the same files and takes no extra disk space, ` +
+      "although `ollama list` shows the full size beside both names. To free the space, remove both names.",
+  );
+});
+
+Deno.test("a model too slow at every size is told what fast enough means", async () => {
+  const fake = ollamaOverHttp({ fitsUpTo: 0 });
+  const run = await printed(() => models([BASE], { fetcher: fake.fetcher }));
+
+  assertEquals(run.code, 1);
+  assertStringIncludes(run.err, "models: none of 32k, 16k, 8k can be used on this computer.");
+  assertStringIncludes(
+    run.err,
+    `models: a reply needs at least ${SLOW_TOKENS_PER_SECOND} tokens a second, and a full window must read within 2.5 minutes.`,
+  );
+  assert(!run.err.includes("the last reason Ollama gave"), run.err);
+  assertEquals([...fake.copies.keys()], []);
+});
+
+Deno.test("a model trained for less than the smallest window is said so, and nothing is made", async () => {
+  const fake = ollamaOverHttp({ fitsUpTo: 32768, trained: 4096 });
+  const run = await printed(() => models([BASE], { fetcher: fake.fetcher }));
+
+  assertEquals(run.code, 1);
+  assertStringIncludes(run.err, `models: ${BASE} was trained for windows up to 4k, less than the smallest this tries (8k).`);
+  assert(!fake.calls.some((call) => call.startsWith("create")), fake.calls.join("\n"));
 });

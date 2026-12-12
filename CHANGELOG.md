@@ -14,8 +14,11 @@ through Ollama.
   Windows 11 with Docker Desktop, or Linux with Docker Engine; macOS is
   untested. See [docs/setup-local.md](docs/setup-local.md).
 - `sylou models <model>` gives an Ollama model the largest context window
-  your graphics card runs (32k, 16k or 8k). If Ollama refuses a size, it
-  says why and tries the next, and leaves no copy behind.
+  your computer runs fast enough (up to 128k): it times how fast the model
+  writes and reads, so a model that keeps part of itself in the computer's
+  memory can qualify too. The copy it makes shares the model's files and
+  takes no extra disk space. If Ollama refuses a size, it says why and tries
+  the next, and leaves no copy behind.
 - Your writing stays on your computer: Sylou answers on one port that only
   this computer can reach, everything that stores or reads your writing sits
   on an internal network with no route to the internet, secrets are made at

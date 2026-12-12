@@ -21,7 +21,7 @@ const USAGE = `Sylou Local tools
   add-user <email>         make an account and print a one-time link
   reset-password <email>   print a one-time link to set a new password
   doctor                   read the facts on standard input and report
-  window <model>           find the largest window that runs on the card
+  window <model>           find the largest window that runs fast enough
 `;
 
 async function main(args: string[]): Promise<number> {
