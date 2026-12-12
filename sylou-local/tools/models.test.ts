@@ -257,8 +257,8 @@ async function printed(run: () => Promise<number>) {
 Deno.test("a reason is one line, and only a long one is cut", () => {
   assertEquals(shorten("CUDA error\n  out of\tmemory "), "CUDA error out of memory");
   // Both refusals seen on a 12 GB card are shown whole.
-  assertEquals(shorten(RUNNER_CRASHED), RUNNER_CRASHED.replace("\n", " "));
-  assertEquals(shorten(OUT_OF_MEMORY), OUT_OF_MEMORY.replace("\n", " "));
+  assertEquals(shorten(RUNNER_CRASHED), RUNNER_CRASHED.replaceAll("\n", " "));
+  assertEquals(shorten(OUT_OF_MEMORY), OUT_OF_MEMORY.replaceAll("\n", " "));
   const long = shorten("word ".repeat(200));
   assert(long.length <= REASON_LENGTH, `${long.length} characters`);
   assert(long.endsWith("..."));
