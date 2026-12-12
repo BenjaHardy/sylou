@@ -227,9 +227,10 @@ ollama_json() {
     first=0
     window=""
     if [ "$reachable" = "true" ] && command -v curl >/dev/null 2>&1; then
+      # The model's own window (num_ctx), not the one it was trained for.
       window=$(curl -fsS --max-time 10 -X POST "$here/api/show" -H 'content-type: application/json' \
         --data "{\"model\":\"$name\"}" 2>/dev/null |
-        sed -n 's/.*"[a-z0-9_.]*context_length"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)
+        sed -n 's/.*num_ctx[[:space:]][[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
     fi
     if [ -n "$window" ]; then
       printf '{"name":%s,"contextLength":%s}' "$(json_string "$name")" "$window"
@@ -344,8 +345,8 @@ set_setting() {
 cmd_models() {
   check_docker
   case "${1:-}" in ""|--*) fail "Name the model to make a window for, for example: models mistral-nemo" ;; esac
-  step "Looking for the largest window that runs on the graphics card"
-  note "This makes a copy per size and loads it, so it takes a few minutes."
+  step "Looking for the largest window this computer runs fast enough"
+  note "This makes a copy per size, loads it and times it, so it takes a few minutes."
   run_compose run --rm models window "$1"
 }
 
@@ -526,7 +527,7 @@ Sylou Local
   backup <folder>          everything you have written, into a folder you pick
   restore <folder>         a backup, back into this install
   update <folder>          back up, then start the new version
-  models <model>           the largest window that runs on your graphics card
+  models <model>           the largest window your computer runs fast enough
   rotate                   new secrets for this install
   local-only on|off        this computer and nothing else
   remove                   delete this install's data (not its settings)

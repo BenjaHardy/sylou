@@ -10,6 +10,8 @@
 export const FAKE_MODEL = "sylou-fake-16k";
 export const FAKE_VERSION = "0.13.1";
 export const FAKE_WINDOW = 16384;
+/** What the model was trained for: larger than its own window, as with real models, so a reader of the wrong one shows. */
+export const FAKE_TRAINED_WINDOW = 131072;
 export const FAKE_REPLY = "The stand-in model answered.";
 
 export interface SeenRequest {
@@ -96,7 +98,7 @@ export function fakeOllama(seen: SeenRequest[] = []) {
         return Response.json({
           parameters: `num_ctx ${FAKE_WINDOW}`,
           details: MODEL_INFO.details,
-          model_info: { "general.architecture": "llama", "llama.context_length": FAKE_WINDOW },
+          model_info: { "general.architecture": "llama", "llama.context_length": FAKE_TRAINED_WINDOW },
           capabilities: ["completion", "tools"],
         });
       case "/v1/chat/completions": {

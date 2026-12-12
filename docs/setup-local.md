@@ -96,7 +96,7 @@ After that, you can use Sylou Local with the chosen cloud models.
 Sylou can use models running on your computer through [Ollama](https://ollama.com), for chat, Ask and Propose, editor actions and document summaries (not yet on Linux). They're smaller than cloud models, so expect simpler answers.
 
 1. With Ollama installed, run the following command to download a model: `ollama pull <model-name>`. `ollama list` gives a list of all available models, and `ollama rm <model-name>` can also be used to remove models 
-2. In your `sylou-local` folder, run `.\sylou.cmd models <model-name>`. It makes a copy of the model with the largest window your graphics card can run, which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
+2. In your `sylou-local` folder, run `.\sylou.cmd models <model-name>`. It makes a copy of the model with the largest window your computer can run (while remaining fast enough), which takes a few minutes, and prints the `OLLAMA_MODELS=` line to use.
 3. In `config/settings.env`, set `OLLAMA_URL=http://host.docker.internal:11434` and paste the line mentioned above in step 7.2 (for several models, separate them with commas).
 4. Run `.\sylou.cmd start`. Your models now appear first in the chat model picker of Sylou, in Settings.
 
@@ -123,7 +123,7 @@ From here on, sylou stands for .\sylou.cmd in PowerShell (sylou alone also works
 | `sylou backup <folder>` | Backs everything up into a new dated folder |
 | `sylou restore <backup>` | Puts a backup back (see [Backups](#backups)) |
 | `sylou update <folder>` | Backs up, then starts a new release (see [Updates](#updates)) |
-| `sylou models <model>` | Fits an Ollama model to your graphics card |
+| `sylou models <model>` | Gives an Ollama model the largest window your computer runs fast enough |
 | `sylou local-only on` / `off` | Keeps everything on this computer, or goes back to normal |
 | `sylou rotate` | Makes new secrets for your install; everyone signs in again |
 | `sylou remove` | Deletes your install's data, keeping `config/` |

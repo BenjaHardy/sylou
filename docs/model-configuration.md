@@ -218,7 +218,7 @@ An user can list models served by their own [Ollama](https://ollama.com) server 
 
 Before every call, Sylou asks Ollama about the model (`/api/show`) and refuses it when:
 
-- it has no context window of its own (`num_ctx`): Ollama would load it with a window sized to the GPU and silently drop whatever does not fit; in Sylou Local, `sylou models <name>` makes one with the largest window the graphics card runs;
+- it has no context window of its own (`num_ctx`): Ollama would load it with a window sized to the GPU and silently drop whatever does not fit; in Sylou Local, `sylou models <name>` makes one with the largest window the computer runs fast enough (the copy takes no extra disk space);
 - it is one of Ollama's cloud models, which would send the text off the machine. `OLLAMA_NO_CLOUD=1` on the Ollama server blocks them too.
 
 | Function | On a local model |

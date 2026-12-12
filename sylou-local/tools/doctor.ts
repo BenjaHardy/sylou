@@ -36,7 +36,8 @@ export interface HostFacts {
     address?: string;
     version?: string;
     noCloud?: boolean;
-    models?: { name: string; contextLength?: number; cloud?: boolean; onGpu?: boolean }[];
+    /** `contextLength`: the model's own window (its num_ctx), not what it was trained for. */
+    models?: { name: string; contextLength?: number; cloud?: boolean }[];
     listeners?: { address: string; port: number }[];
   };
   /** The port this install answers on. */
@@ -251,21 +252,16 @@ export function checks(host: HostFacts, inside: InsideFacts = {}, now = Date.now
 
       const models = ollama.models ?? [];
       const noWindow = models.filter((m) => !m.contextLength);
-      const spilled = models.filter((m) => m.onGpu === false);
       add({
         id: "models",
         title: "The models Sylou may use",
-        verdict: noWindow.length > 0 || spilled.length > 0 ? "watch" : "ok",
+        verdict: noWindow.length > 0 ? "watch" : "ok",
         found: models.length === 0
           ? "none listed in config/settings.env"
-          : `${models.length} listed${noWindow.length > 0 ? `, ${noWindow.length} without a window of their own` : ""}` +
-            `${spilled.length > 0 ? `, ${spilled.length} not fitting the graphics card` : ""}`,
-        todo: spilled.length > 0
-          ? "A model that does not fit the graphics card runs on the processor instead: minutes, not seconds. " +
-            "`sylou models` finds the largest window that still fits."
-          : noWindow.length > 0
+          : `${models.length} listed${noWindow.length > 0 ? `, ${noWindow.length} without a window of their own` : ""}`,
+        todo: noWindow.length > 0
           ? "A model with no window of its own is refused rather than silently cut short. `sylou models` makes " +
-            "a copy with a window."
+            "a copy with the largest window this computer runs fast enough; the copy takes no extra disk space."
           : undefined,
       });
     }
