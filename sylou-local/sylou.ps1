@@ -519,11 +519,23 @@ function Confirm-Step([string]$Question, [string[]]$Arguments) {
     return ($answer -eq "yes")
 }
 
+# A folder whose name has a space arrives as several words unless it is in
+# quotes, and its first word alone names another folder: stop before writing
+# anywhere, and give the command back with the quotes in place.
+function Confirm-OneFolder([string]$Command, [string[]]$Arguments) {
+    $words = @($Arguments | Where-Object { -not "$_".StartsWith("--") })
+    if ($words.Count -gt 1) {
+        Fail ("That folder arrived as $($words.Count) separate words because its name has a space in it, so nothing " +
+            "was done. Put it in quotes: $Command `"$($words -join ' ')`"")
+    }
+}
+
 function Invoke-Backup($Settings, [string[]]$Arguments) {
     Test-DockerReady
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Give the folder to back up into, for example: backup D:\sylou-backups"
     }
+    Confirm-OneFolder "backup" $Arguments
     $folder = [System.IO.Path]::GetFullPath($Arguments[0])
     if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     $target = Join-Path $folder ("sylou-" + (Get-Date -Format "yyyy-MM-dd-HHmm"))
@@ -546,6 +558,7 @@ function Invoke-Restore($Settings, [string[]]$Arguments) {
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Give the backup folder to restore from, for example: restore D:\sylou-backups\sylou-2026-11-16-1830"
     }
+    Confirm-OneFolder "restore" $Arguments
     $folder = [System.IO.Path]::GetFullPath($Arguments[0])
     if (-not (Test-Path (Join-Path $folder "data.sql"))) {
         Fail "There is no data.sql in $folder, so that is not a backup this can read."
@@ -570,6 +583,7 @@ function Invoke-Update($Settings, [string[]]$Arguments) {
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Give a folder to back up into first: update D:\sylou-backups"
     }
+    Confirm-OneFolder "update" $Arguments
     Invoke-Backup $Settings $Arguments
 
     $tag = "$($Settings.SYLOU_IMAGE_TAG)"

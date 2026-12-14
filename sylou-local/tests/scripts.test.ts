@@ -727,6 +727,32 @@ Deno.test("restore refuses a folder that is not a backup, and changes nothing", 
   }
 });
 
+Deno.test("a folder name with a space, not in quotes, stops backup, update and restore before they do anything", async () => {
+  for (const shell of WINDOWS && !(await haveSh()) ? ["native"] as const : ["native", "sh"] as const) {
+    const install = await stagedInstall();
+    const root = await Deno.makeTempDir({ prefix: "sylou-backups-" });
+    // What a shell hands over for <root>\4c. Sylou-Local without its quotes:
+    // two words, and the first one, as a folder, is another folder.
+    const first = join(root, "4c.");
+    try {
+      for (const command of ["backup", "update", "restore"]) {
+        await Deno.writeTextFile(install.log, "");
+        const args = [command, first, "Sylou-Local", ...(command === "restore" ? ["--yes"] : [])];
+        const { code, out } = await runSylou(install, args, shell);
+        assertEquals(code, 1, `${shell} ${command}: ${out}`);
+        assertStringIncludes(out, "arrived as 2 separate words", `${shell} ${command}`);
+        assertStringIncludes(out, `Put it in quotes: ${command} "${first} Sylou-Local"`, `${shell} ${command}`);
+        assertEquals([...Deno.readDirSync(root)].map((entry) => entry.name), [], `${shell} ${command} wrote into ${root}`);
+        const log = await Deno.readTextFile(install.log);
+        assert(!/ (dump|load|pull|build)\b| up /.test(log), `${shell} ${command} went on anyway:\n${log}`);
+      }
+    } finally {
+      await Deno.remove(root, { recursive: true });
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
 Deno.test("local-only on and off write the setting and start again with it", async () => {
   const install = await stagedInstall();
   const settingsFile = join(install.dir, "config", "settings.env");

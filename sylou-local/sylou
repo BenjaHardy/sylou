@@ -305,9 +305,27 @@ absolute() {
   esac
 }
 
+# A folder whose name has a space arrives as several words unless it is in
+# quotes, and its first word alone names another folder: stop before writing
+# anywhere, and give the command back with the quotes in place.
+one_folder() {
+  what=$1
+  shift
+  count=0
+  words=""
+  for word in "$@"; do
+    case "$word" in
+      --*) ;;
+      *) count=$((count + 1)); words="${words:+$words }$word" ;;
+    esac
+  done
+  [ "$count" -le 1 ] || fail "That folder arrived as $count separate words because its name has a space in it, so nothing was done. Put it in quotes: $what \"$words\""
+}
+
 cmd_backup() {
   check_docker
   case "${1:-}" in ""|--*) fail "Give the folder to back up into, for example: backup ~/sylou-backups" ;; esac
+  one_folder backup "$@"
   folder=$(absolute "$1")
   mkdir -p "$folder"
   target="$folder/sylou-$(date +%Y-%m-%d-%H%M)"
@@ -325,6 +343,7 @@ cmd_backup() {
 cmd_restore() {
   check_docker
   case "${1:-}" in ""|--*) fail "Give the backup folder to restore from, for example: restore ~/sylou-backups/sylou-2026-11-16-1830" ;; esac
+  one_folder restore "$@"
   folder=$(absolute "$1")
   [ -f "$folder/data.sql" ] || fail "There is no data.sql in $folder, so that is not a backup this can read."
 
@@ -434,6 +453,7 @@ cmd_remove() {
 cmd_update() {
   check_docker
   case "${1:-}" in ""|--*) fail "Give a folder to back up into first: update ~/sylou-backups" ;; esac
+  one_folder update "$@"
   cmd_backup "$@"
 
   if [ "$(setting SYLOU_IMAGE_TAG dev)" = "dev" ]; then
