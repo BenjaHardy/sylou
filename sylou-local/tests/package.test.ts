@@ -1408,7 +1408,7 @@ live("the door: still answers once an update has made it anew at another address
   try {
     status = (await http("/")).status;
   } catch (error) {
-    throw new Error(`nothing came back through the letter box after the door moved from ${before} to ${after}: ${error}`);
+    throw new Error(`nothing came back through the letter box after the door moved from ${before} to ${after}`, { cause: error });
   }
   assertEquals(status, 200, `the door moved from ${before} to ${after}`);
 });

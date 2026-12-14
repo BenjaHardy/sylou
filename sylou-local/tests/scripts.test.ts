@@ -481,7 +481,7 @@ Deno.test("doctor takes its facts file away, whatever doctor finds", async () =>
 Deno.test("doctor asks the door for a page, as a browser would, and says whether anything came back", async () => {
   for (const shell of WINDOWS && !(await haveSh()) ? ["native"] as const : ["native", "sh"] as const) {
     const install = await stagedInstall();
-    const facts = async () => JSON.parse((await Deno.readTextFile(install.facts)).replace(/^﻿/, ""));
+    const facts = async () => JSON.parse((await Deno.readTextFile(install.facts)).replace(/^\uFEFF/, ""));
     try {
       const quiet = await runSylou(install, ["doctor"], shell);
       assertEquals(quiet.code, 0, `${shell}: ${quiet.out}`);
