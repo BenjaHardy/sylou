@@ -2,7 +2,7 @@
 
 Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends with an **Upgrading** note for self-hosters.
 
-## [0.8.0] - Unreleased
+## [0.8.0] - 2026-12-14
 
 Sylou Local: the whole of Sylou on your own computer, with local AI models
 through Ollama.
