@@ -324,6 +324,34 @@ function Get-SecretsFacts {
     return $facts
 }
 
+# One request through the door, asked for as localhost, as a browser asks.
+# Anything that begins like an HTTP answer counts; a refused connection or an
+# empty reply is what a letter box with nowhere to send it gives.
+function Test-DoorAnswers([int]$Port) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $connecting = $client.BeginConnect("127.0.0.1", $Port, $null, $null)
+        if (-not $connecting.AsyncWaitHandle.WaitOne(3000)) { return $false }
+        $client.EndConnect($connecting)
+        $stream = $client.GetStream()
+        $stream.ReadTimeout = 5000
+        $request = [System.Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.1`r`nHost: localhost:$Port`r`nConnection: close`r`n`r`n")
+        $stream.Write($request, 0, $request.Length)
+        $first = New-Object byte[] 5
+        $read = 0
+        while ($read -lt 5) {
+            $count = $stream.Read($first, $read, 5 - $read)
+            if ($count -le 0) { break }
+            $read += $count
+        }
+        return ($read -eq 5 -and [System.Text.Encoding]::ASCII.GetString($first) -eq "HTTP/")
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
 function Get-LastBackup {
     $file = Join-Path $ConfigDir "last-backup.json"
     if (-not (Test-Path $file)) { return $null }
@@ -382,6 +410,7 @@ function Get-HostFacts($Settings) {
         docker = @{ engine = $engine; compose = $compose }
         portBinding = (Get-PortBinding)
         listeners = (Get-Listeners @($port))
+        doorAnswers = (Test-DoorAnswers $port)
         firewall = (Get-FirewallFacts)
         bitLockerProtection = (Get-BitLockerProtection)
         secrets = (Get-SecretsFacts)
@@ -490,11 +519,23 @@ function Confirm-Step([string]$Question, [string[]]$Arguments) {
     return ($answer -eq "yes")
 }
 
+# A folder whose name has a space arrives as several words unless it is in
+# quotes, and its first word alone names another folder: stop before writing
+# anywhere, and give the command back with the quotes in place.
+function Confirm-OneFolder([string]$Command, [string[]]$Arguments) {
+    $words = @($Arguments | Where-Object { -not "$_".StartsWith("--") })
+    if ($words.Count -gt 1) {
+        Fail ("That folder arrived as $($words.Count) separate words because its name has a space in it, so nothing " +
+            "was done. Put it in quotes: $Command `"$($words -join ' ')`"")
+    }
+}
+
 function Invoke-Backup($Settings, [string[]]$Arguments) {
     Test-DockerReady
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Give the folder to back up into, for example: backup D:\sylou-backups"
     }
+    Confirm-OneFolder "backup" $Arguments
     $folder = [System.IO.Path]::GetFullPath($Arguments[0])
     if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     $target = Join-Path $folder ("sylou-" + (Get-Date -Format "yyyy-MM-dd-HHmm"))
@@ -517,6 +558,7 @@ function Invoke-Restore($Settings, [string[]]$Arguments) {
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Give the backup folder to restore from, for example: restore D:\sylou-backups\sylou-2026-11-16-1830"
     }
+    Confirm-OneFolder "restore" $Arguments
     $folder = [System.IO.Path]::GetFullPath($Arguments[0])
     if (-not (Test-Path (Join-Path $folder "data.sql"))) {
         Fail "There is no data.sql in $folder, so that is not a backup this can read."
@@ -541,6 +583,7 @@ function Invoke-Update($Settings, [string[]]$Arguments) {
     if ($Arguments.Count -lt 1 -or $Arguments[0].StartsWith("--")) {
         Fail "Give a folder to back up into first: update D:\sylou-backups"
     }
+    Confirm-OneFolder "update" $Arguments
     Invoke-Backup $Settings $Arguments
 
     $tag = "$($Settings.SYLOU_IMAGE_TAG)"
@@ -554,6 +597,11 @@ function Invoke-Update($Settings, [string[]]$Arguments) {
 
     Write-Step "Starting the new version (the migrations run on the way up)"
     if ((Invoke-Compose $Settings @("up", "-d", "--wait")) -ne 0) {
+        Fail "The new version did not start. Your backup is in the folder above."
+    }
+    # The letter box made anew, so it reads its file as this release ships it:
+    # Compose remakes a service for a new image, not for a file it mounts.
+    if ((Invoke-Compose $Settings @("up", "-d", "--wait", "--no-deps", "--force-recreate", "entry")) -ne 0) {
         Fail "The new version did not start. Your backup is in the folder above."
     }
     Write-Step "Updated. Checking the install"

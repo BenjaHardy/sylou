@@ -22,6 +22,8 @@ export interface HostFacts {
   portBinding?: string;
   /** Everything listening, as the computer sees it. */
   listeners?: { address: string; port: number; process?: string }[];
+  /** Whether a request through the door, asked for as localhost, got an answer; null when it could not be tried. */
+  doorAnswers?: boolean | null;
   /** Windows only: inbound Allow rules for Docker, Ollama or WSL. */
   firewall?: { inboundAllowForDocker?: number; defaultInbound?: string };
   /** 1 = protected, 7 = encrypted but protection off (A0, Windows). */
@@ -172,6 +174,23 @@ export function checks(host: HostFacts, inside: InsideFacts = {}, now = Date.now
       title: "Sylou's own door",
       verdict: "ok",
       found: `127.0.0.1:${host.port ?? 8080}, this computer only`,
+    });
+  }
+
+  // A door can be published and still send nothing on: the listener alone
+  // does not say Sylou answers.
+  const page = `http://localhost:${host.port ?? 8080}`;
+  if (host.doorAnswers === true) {
+    add({ id: "answers", title: "Sylou answers", verdict: "ok", found: page });
+  } else if (host.doorAnswers === false) {
+    add({
+      id: "answers",
+      title: "Sylou answers",
+      verdict: "act",
+      found: `nothing came back from ${page}`,
+      todo:
+        "Run `sylou stop`, then `sylou start`: that brings every part up afresh. If it still does not answer, " +
+        "`sylou status` shows which part is not running.",
     });
   }
 
