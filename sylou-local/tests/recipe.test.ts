@@ -389,9 +389,9 @@ Deno.test("the letter box reads nothing: it has no config of the app's and no se
   assertEquals((entry.volumes ?? [])[0].target, "/etc/nginx/sylou/entry.conf");
 });
 
-Deno.test("the letter box looks the door up for each connection, at Docker's own name server", () => {
+Deno.test("the letter box asks Docker's own name server for the door again, every 10 s", () => {
   const conf = Deno.readTextFileSync(join(PACKAGE_DIR, "entry.conf"));
-  assert(/^\s*resolver 127\.0\.0\.11 /m.test(conf), "no resolver: Docker's name server answers at 127.0.0.11");
+  assert(/^\s*resolver 127\.0\.0\.11 valid=10s /m.test(conf), "no resolver: Docker's name server answers at 127.0.0.11");
   assert(/^\s*set \$door web:8080;/m.test(conf), "the door is not named through a variable");
   assert(/^\s*proxy_pass \$door;/m.test(conf), "proxy_pass does not take the door from the variable");
   // A name written in proxy_pass is looked up once, when nginx starts: an

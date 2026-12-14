@@ -1404,13 +1404,23 @@ live("the door: still answers once an update has made it anew at another address
 
   const after = (await service("web")).networks[install.backend];
   if (after === before) annotate("notice", "the door kept its address", `web came back at ${after}: this run proves less than it could`);
-  let status: number;
-  try {
-    status = (await http("/")).status;
-  } catch (error) {
-    throw new Error(`nothing came back through the letter box after the door moved from ${before} to ${after}`, { cause: error });
+
+  // The letter box asks Docker for the door again every 10 s (entry.conf), so
+  // finding it at its new address can take that long. One that never asks
+  // again never finds it.
+  const moved = Date.now();
+  let last = "no answer yet";
+  while (Date.now() - moved < 30_000) {
+    try {
+      const answer = await http("/");
+      if (answer.status === 200) return;
+      last = `answer ${answer.status}`;
+    } catch (error) {
+      last = String(error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  assertEquals(status, 200, `the door moved from ${before} to ${after}`);
+  throw new Error(`nothing came back through the letter box within 30 s of the door moving from ${before} to ${after}: ${last}`);
 });
 
 live("logs: still no secret, key or writing in any log, after all of that (T19)", async () => {
