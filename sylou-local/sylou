@@ -242,6 +242,15 @@ ollama_json() {
   printf ']}'
 }
 
+# One request through the door, asked for as localhost, as a browser asks.
+# Any HTTP answer counts; a refused connection or an empty reply is what a
+# letter box with nowhere to send it gives. Unknown without curl.
+door_answers() {
+  if ! command -v curl >/dev/null 2>&1; then printf 'null'; return; fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: localhost:$1" "http://127.0.0.1:$1/" 2>/dev/null || true)
+  if [ -n "$code" ] && [ "$code" != "000" ]; then printf 'true'; else printf 'false'; fi
+}
+
 host_facts() {
   port=$(setting SYLOU_PORT 8080)
   platform=linux
@@ -253,6 +262,7 @@ host_facts() {
     "$(json_string "$(release_field date)")" "$port"
   printf '"docker":{"engine":%s,"compose":%s},' "$(json_string "$engine")" "$(json_string "$compose")"
   printf '"listeners":%s,' "$(listeners_json "$port")"
+  printf '"doorAnswers":%s,' "$(door_answers "$port")"
   printf '"diskEncryption":%s,' "$(json_string "$(disk_encryption)")"
   printf '"secrets":{"path":%s,"ownerOnly":%s,"syncedTo":%s},' \
     "$(json_string "$SECRETS_DIR")" "$(secrets_owner_only)" \
@@ -436,6 +446,9 @@ cmd_update() {
 
   step "Starting the new version (the migrations run on the way up)"
   run_compose up -d --wait || fail "The new version did not start. Your backup is in the folder above."
+  # The letter box made anew, so it reads its file as this release ships it:
+  # Compose remakes a service for a new image, not for a file it mounts.
+  run_compose up -d --wait --no-deps --force-recreate entry || fail "The new version did not start. Your backup is in the folder above."
   step "Updated. Checking the install"
   cmd_doctor
 }

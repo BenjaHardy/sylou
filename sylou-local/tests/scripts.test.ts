@@ -475,6 +475,38 @@ Deno.test("doctor takes its facts file away, whatever doctor finds", async () =>
   }
 });
 
+// The listener alone does not say Sylou answers: a letter box that kept a
+// replaced door's old address is published as it should be, and sends
+// nothing on.
+Deno.test("doctor asks the door for a page, as a browser would, and says whether anything came back", async () => {
+  for (const shell of WINDOWS && !(await haveSh()) ? ["native"] as const : ["native", "sh"] as const) {
+    const install = await stagedInstall();
+    const facts = async () => JSON.parse((await Deno.readTextFile(install.facts)).replace(/^﻿/, ""));
+    try {
+      const quiet = await runSylou(install, ["doctor"], shell);
+      assertEquals(quiet.code, 0, `${shell}: ${quiet.out}`);
+      assertEquals((await facts()).doorAnswers, false, `${shell}: nothing listens on the port, yet something answered`);
+
+      // Like the door, which sends 127.0.0.1 on to localhost: any answer counts.
+      const asked: string[] = [];
+      const door = Deno.serve({ hostname: "127.0.0.1", port: install.port, onListen() {} }, (request) => {
+        asked.push(request.headers.get("host") ?? "");
+        return new Response(null, { status: 308, headers: { location: `http://localhost:${install.port}/` } });
+      });
+      try {
+        const answered = await runSylou(install, ["doctor"], shell);
+        assertEquals(answered.code, 0, `${shell}: ${answered.out}`);
+        assertEquals((await facts()).doorAnswers, true, shell);
+        assertEquals(asked, [`localhost:${install.port}`], `${shell}: the door was not asked for as localhost`);
+      } finally {
+        await door.shutdown();
+      }
+    } finally {
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
 /** Whether nothing is listening on a port of this computer's loopback. */
 function portIsFree(port: number): boolean {
   try {
@@ -614,6 +646,32 @@ Deno.test("start brings Sylou up, then starts the functions afresh", async () =>
       assert(ups[0].endsWith(" up -d --wait"), `${shell}: ${ups[0]}`);
       assert(ups[1].endsWith(" up -d --wait --no-deps --force-recreate functions"), `${shell}: ${ups[1]}`);
     } finally {
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
+Deno.test("update backs up, starts the new version, then makes the letter box anew", async () => {
+  for (const shell of WINDOWS && !(await haveSh()) ? ["native"] as const : ["native", "sh"] as const) {
+    const install = await stagedInstall();
+    const into = await Deno.makeTempDir({ prefix: "sylou-backups-" });
+    try {
+      // The folder as each shell writes one: sh on Windows reads C:\ as a name.
+      const { code, out } = await runSylou(install, ["update", WINDOWS && shell === "sh" ? posix(into) : into], shell);
+      assertEquals(code, 0, `${shell}: ${out}`);
+      const log = (await Deno.readTextFile(install.log)).split("\n");
+      const ups = log.filter((line) => line.includes(" up "));
+      assertEquals(ups.length, 2, `${shell}:\n${ups.join("\n")}`);
+      assert(ups[0].endsWith(" up -d --wait"), `${shell}: ${ups[0]}`);
+      // Compose remakes a service for a new image, not for a file it mounts:
+      // made anew, the letter box reads the entry.conf this release ships.
+      assert(ups[1].endsWith(" up -d --wait --no-deps --force-recreate entry"), `${shell}: ${ups[1]}`);
+      // And the backup came before any of it.
+      const dump = log.findIndex((line) => line.includes(" dump"));
+      assert(dump >= 0 && dump < log.indexOf(ups[0]), `${shell}: no backup before the update:\n${log.join("\n")}`);
+      assertEquals([...Deno.readDirSync(into)].length, 1, shell);
+    } finally {
+      await Deno.remove(into, { recursive: true });
       await Deno.remove(join(install.dir, ".."), { recursive: true });
     }
   }

@@ -1361,6 +1361,58 @@ live("local-only: off gives the functions their way out back and takes the relay
   assertEquals(config.json().web_search_enabled, true);
 });
 
+live("the door: still answers once an update has made it anew at another address", async () => {
+  const compose = ["compose", "--project-directory", install.dir, "-f", join(install.dir, "compose.yaml"), "--env-file", install.settingsFile];
+  const before = (await service("web")).networks[install.backend];
+  // The door taken away and its address handed to a stand-in that listens on
+  // nothing, as an update once handed it to the functions; then the door
+  // made anew, as an update makes it.
+  const removed = await run("docker", [...compose, "rm", "--stop", "--force", "web"]);
+  assertEquals(removed.code, 0, removed.err);
+  const standIns: string[] = [];
+  try {
+    for (let i = 0; i < 4; i++) {
+      const name = `${install.project}-door-stand-in-${i}`;
+      const started = await run("docker", [
+        "run",
+        "-d",
+        "--rm",
+        "--name",
+        name,
+        "--network",
+        install.backend,
+        "--entrypoint",
+        "deno",
+        "-w",
+        "/tmp",
+        "-e",
+        "DENO_DIR=/tmp/deno",
+        `ghcr.io/benjahardy/sylou-tools:${install.tag}`,
+        "eval",
+        "setTimeout(() => {}, 300_000)",
+      ]);
+      assertEquals(started.code, 0, started.err);
+      standIns.push(name);
+      const networks = JSON.parse((await run("docker", ["inspect", "--format", "{{json .NetworkSettings.Networks}}", name])).out);
+      if (networks[install.backend]?.IPAddress === before) break;
+    }
+    const remade = await run("docker", [...compose, "up", "-d", "--wait", "--no-deps", "web"]);
+    assertEquals(remade.code, 0, remade.err);
+  } finally {
+    for (const name of standIns) await run("docker", ["rm", "--force", name]);
+  }
+
+  const after = (await service("web")).networks[install.backend];
+  if (after === before) annotate("notice", "the door kept its address", `web came back at ${after}: this run proves less than it could`);
+  let status: number;
+  try {
+    status = (await http("/")).status;
+  } catch (error) {
+    throw new Error(`nothing came back through the letter box after the door moved from ${before} to ${after}: ${error}`);
+  }
+  assertEquals(status, 200, `the door moved from ${before} to ${after}`);
+});
+
 live("logs: still no secret, key or writing in any log, after all of that (T19)", async () => {
   await assertNothingInLogs();
 });

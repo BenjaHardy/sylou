@@ -26,6 +26,7 @@ const HEALTHY: HostFacts = {
   docker: { engine: "28.3.3", compose: "2.40.0" },
   portBinding: "Localhost only",
   listeners: [{ address: "127.0.0.1", port: 8080, process: "com.docker.backend" }],
+  doorAnswers: true,
   firewall: { inboundAllowForDocker: 0, defaultInbound: "Block" },
   bitLockerProtection: 1,
   secrets: { path: "C:\\sylou-local\\config\\secrets", ownerOnly: true, syncedTo: null },
@@ -88,6 +89,22 @@ Deno.test("a door answering beyond this computer is the loudest line there is", 
   assertEquals(door.verdict, "act");
   assertStringIncludes(door.found, "0.0.0.0:8080");
   assertStringIncludes(door.todo!, "127.0.0.1");
+});
+
+Deno.test("a door that sends nothing on is something to do, though its port is published as it should be", () => {
+  // A letter box still sending to a replaced door's old address: the right
+  // listener, and nothing comes back.
+  const found = checks({ ...HEALTHY, doorAnswers: false }, {}, NOW);
+  assertEquals(of(found, "door")!.verdict, "ok");
+  const answers = of(found, "answers")!;
+  assertEquals(answers.verdict, "act");
+  assertEquals(answers.found, "nothing came back from http://localhost:8080");
+  assertStringIncludes(answers.todo!, "`sylou stop`, then `sylou start`");
+  assertStringIncludes(answers.todo!, "`sylou status`");
+
+  // Answering is one quiet line; a request that could not be tried, none.
+  assertEquals(of(checks(HEALTHY, {}, NOW), "answers")!.verdict, "ok");
+  assertEquals(of(checks({ ...HEALTHY, doorAnswers: null }, {}, NOW), "answers"), undefined);
 });
 
 Deno.test("Docker Desktop's port setting and the firewall are looked at on Windows", () => {
