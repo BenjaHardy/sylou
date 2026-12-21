@@ -268,6 +268,7 @@ host_facts() {
     "$(json_string "$SECRETS_DIR")" "$(secrets_owner_only)" \
     "$(if [ -n "$(synced_folder)" ]; then json_string "$(synced_folder)"; else printf 'null'; fi)"
   printf '"lastBackup":%s,' "$(last_backup_json)"
+  printf '"containers":[%s],' "$(container_labels | paste -s -d , -)"
   printf '"ollama":%s}' "$(ollama_json)"
 }
 
@@ -284,7 +285,68 @@ cmd_doctor() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   host_facts > "$doctor_facts"
-  run_compose run --rm -v "$doctor_facts:/facts.json:ro" tools doctor
+  run_compose run --rm -v "$doctor_facts:/facts.json:ro" tools doctor "$PACKAGE_DIR"
+}
+
+# --------------------------------------------------------------------------
+# A folder that was moved or renamed
+#
+# Docker keeps, on each container, the folder it was made from, and hands it
+# this install's files by their full path. After the folder moves, Compose
+# makes again only the parts whose own definition changed: a part handed
+# nothing but secrets keeps pointing at the old folder and cannot start. So
+# `start` and `update` look first, and take such parts away - your writing is
+# in Docker's volumes, which stay - for every part to be made again from here.
+# Whether they were made elsewhere is decided in the tools image (D4).
+# --------------------------------------------------------------------------
+
+# The labels of every container Docker keeps for this install, wherever it
+# was made from: one JSON object a line, as Docker writes them.
+container_labels() {
+  ids=$(run_compose ps -a -q 2>/dev/null) || return 0
+  [ -n "$ids" ] || return 0
+  # One argument per id, so $ids is split on purpose.
+  docker inspect --format '{{json .Config.Labels}}' $ids 2>/dev/null || true
+}
+
+secrets_here() {
+  if [ -n "$(find "$SECRETS_DIR" -type f -size +0c 2>/dev/null | head -n 1)" ]; then printf 'true'; else printf 'false'; fi
+}
+
+# Parts made from another folder are taken away, for `up` to make them all
+# again from this one. Nothing is changed when this folder has no secrets of
+# its own to make them with.
+repair_moved_folder() {
+  labels=$(container_labels | paste -s -d , -)
+  [ -n "$labels" ] || return 0
+  if ! tools_ref=$(tools_image) || [ -z "$tools_ref" ]; then
+    warn "Could not check which folder Sylou was last started from: the recipe could not be read."
+    return 0
+  fi
+  platform=linux
+  if [ "$(uname -s)" = "Darwin" ]; then platform=macos; fi
+  # Beside the recipe rather than in config/, which a folder never set up lacks.
+  moved_facts="$PACKAGE_DIR/moved-facts.json"
+  trap 'rm -f "$moved_facts"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  printf '{"platform":%s,"secretsHere":%s,"containers":[%s]}' \
+    "$(json_string "$platform")" "$(secrets_here)" "$labels" > "$moved_facts"
+  if docker run --rm --network none -v "$moved_facts:/facts.json:ro" "$tools_ref" moved "$PACKAGE_DIR"; then
+    verdict=0
+  else
+    verdict=$?
+  fi
+  rm -f "$moved_facts"
+  trap - EXIT INT TERM
+  case $verdict in
+    0) ;;
+    # Every profile's parts, the local-only relay's included.
+    3) run_compose --profile '*' down \
+      || fail "The parts made from the other folder could not all be taken away. \"./sylou status\" shows what is left." ;;
+    4) exit 1 ;;
+    *) warn "Could not check which folder Sylou was last started from; carrying on." ;;
+  esac
 }
 
 confirm_step() {
@@ -454,6 +516,13 @@ cmd_update() {
   check_docker
   case "${1:-}" in ""|--*) fail "Give a folder to back up into first: update ~/sylou-backups" ;; esac
   one_folder update "$@"
+  repair_moved_folder
+  # The backup reads the database, so it runs first: started from this
+  # folder when it is not running, left as it is when it is, so that the
+  # backup is made before anything changes.
+  step "Making sure the database is running, for the backup"
+  run_compose up -d --wait --no-recreate db \
+    || fail "The database did not start, so nothing was backed up or updated. \"./sylou logs db\" shows what it said."
   cmd_backup "$@"
 
   if [ "$(setting SYLOU_IMAGE_TAG dev)" = "dev" ]; then
@@ -581,6 +650,7 @@ case "$command" in
   setup) cmd_setup "$@" ;;
   start)
     check_docker
+    repair_moved_folder
     run_compose up -d --wait || fail "Sylou did not start."
     # The functions read the API keys once, as they start, and `up` leaves a
     # running container as it is when only a key's file changed: started

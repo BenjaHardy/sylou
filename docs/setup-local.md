@@ -129,6 +129,7 @@ From here on, sylou stands for .\sylou.cmd in PowerShell (sylou alone also works
 | `sylou remove` | Deletes your install's data, keeping `config/` |
 
 The commands that can't be undone (`restore`, `rotate` and `remove`) have to be confirmed. When Docker starts, Sylou starts with it if it was running; if you stopped it, it stays stopped.
+To move or rename your sylou-local folder, or a folder that contains it, run sylou stop first, then sylou start from the new place.
 
 ### Backups
 

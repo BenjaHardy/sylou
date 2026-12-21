@@ -422,6 +422,9 @@ function Get-HostFacts($Settings) {
 function Invoke-Doctor($Settings) {
     Test-DockerReady
     $facts = Get-HostFacts $Settings | ConvertTo-Json -Depth 8 -Compress
+    # The containers' labels go in as Docker wrote them, beside the rest.
+    $labels = Get-ContainerLabels $Settings
+    $facts = $facts.Substring(0, $facts.LastIndexOf("}")) + ',"containers":[' + ($labels -join ",") + ']}'
 
     # The facts travel as a file, not down a pipe. What PowerShell puts at the
     # head of a pipe depends on the computer - a byte-order mark on some, none
@@ -430,13 +433,98 @@ function Invoke-Doctor($Settings) {
     $file = Join-Path $ConfigDir "doctor-facts.json"
     [System.IO.File]::WriteAllText($file, $facts, (New-Object System.Text.UTF8Encoding $false))
     try {
-        $all = (Get-ComposeArgs $Settings) + @("run", "--rm", "-v", "${file}:/facts.json:ro", "tools", "doctor")
+        $all = (Get-ComposeArgs $Settings) + @("run", "--rm", "-v", "${file}:/facts.json:ro", "tools", "doctor", $PackageDir)
         & docker @all | Out-Host
         $code = $LASTEXITCODE
     } finally {
         Remove-Item $file -ErrorAction SilentlyContinue
     }
     exit $code
+}
+
+# ---------------------------------------------------------------------------
+# A folder that was moved or renamed
+#
+# Docker keeps, on each container, the folder it was made from, and hands it
+# this install's files by their full path. After the folder moves, Compose
+# makes again only the parts whose own definition changed: a part handed
+# nothing but secrets keeps pointing at the old folder and cannot start. So
+# `start` and `update` look first, and take such parts away - your writing is
+# in Docker's volumes, which stay - for every part to be made again from here.
+# Whether they were made elsewhere is decided in the tools image (D4).
+# ---------------------------------------------------------------------------
+
+# Docker's answer, read as UTF-8 whatever the console is set to. Windows
+# PowerShell reads what a program prints in the console's own code page, where
+# a folder name with an accent comes back as the name of another folder.
+function Invoke-DockerUtf8([string[]]$Arguments) {
+    $docker = Get-Command docker -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension } | Select-Object -First 1
+    if ($null -eq $docker) { return @{ Code = -1; Lines = @() } }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $docker.Source
+    # A path cannot hold a quote; a backslash at its end would escape the closing one.
+    $info.Arguments = ($Arguments | ForEach-Object { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' }) -join " "
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.StandardOutputEncoding = New-Object System.Text.UTF8Encoding $false
+    try {
+        $process = [System.Diagnostics.Process]::Start($info)
+        $text = $process.StandardOutput.ReadToEnd()
+        $process.WaitForExit()
+    } catch {
+        return @{ Code = -1; Lines = @() }
+    }
+    return @{ Code = $process.ExitCode; Lines = @($text -split "\r?\n" | Where-Object { $_ -ne "" }) }
+}
+
+# The labels of every container Docker keeps for this install, wherever it was
+# made from: one JSON object each, as Docker writes them.
+function Get-ContainerLabels($Settings) {
+    $all = (Get-ComposeArgs $Settings) + @("ps", "-a", "-q")
+    $ids = @(& docker @all | ForEach-Object { "$_".Trim() } | Where-Object { $_ -ne "" })
+    if ($LASTEXITCODE -ne 0 -or $ids.Count -eq 0) { return ,@() }
+    $answer = Invoke-DockerUtf8 (@("inspect", "--format", "{{json .Config.Labels}}") + $ids)
+    if ($answer.Code -ne 0) { return ,@() }
+    return ,$answer.Lines
+}
+
+function Test-SecretsHere {
+    return (@(Get-ChildItem -LiteralPath $SecretsDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 0 }).Count -gt 0)
+}
+
+# Parts made from another folder are taken away, for `up` to make them all
+# again from this one. Nothing is changed when this folder has no secrets of
+# its own to make them with.
+function Repair-MovedFolder($Settings) {
+    $labels = Get-ContainerLabels $Settings
+    if ($labels.Count -eq 0) { return }
+    $image = Get-ToolsImage $Settings
+    if ($null -eq $image) {
+        Write-Warn "Could not check which folder Sylou was last started from: the recipe could not be read."
+        return
+    }
+    $secretsHere = if (Test-SecretsHere) { "true" } else { "false" }
+    $facts = '{"platform":"windows","secretsHere":' + $secretsHere + ',"containers":[' + ($labels -join ",") + ']}'
+    # Beside the recipe rather than in config\, which a folder never set up lacks.
+    $file = Join-Path $PackageDir "moved-facts.json"
+    [System.IO.File]::WriteAllText($file, $facts, (New-Object System.Text.UTF8Encoding $false))
+    try {
+        $answer = Invoke-DockerUtf8 @("run", "--rm", "--network", "none", "-v", "${file}:/facts.json:ro", $image, "moved", $PackageDir)
+    } finally {
+        Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+    }
+    foreach ($line in $answer.Lines) { Write-Host $line }
+    if ($answer.Code -eq 0) { return }
+    if ($answer.Code -eq 4) { exit 1 }
+    if ($answer.Code -ne 3) {
+        Write-Warn "Could not check which folder Sylou was last started from; carrying on."
+        return
+    }
+    # Every profile's parts, the local-only relay's included.
+    if ((Invoke-Compose $Settings @("--profile", "*", "down")) -ne 0) {
+        Fail "The parts made from the other folder could not all be taken away. `"$ScriptName status`" shows what is left."
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -584,6 +672,14 @@ function Invoke-Update($Settings, [string[]]$Arguments) {
         Fail "Give a folder to back up into first: update D:\sylou-backups"
     }
     Confirm-OneFolder "update" $Arguments
+    Repair-MovedFolder $Settings
+    # The backup reads the database, so it runs first: started from this
+    # folder when it is not running, left as it is when it is, so that the
+    # backup is made before anything changes.
+    Write-Step "Making sure the database is running, for the backup"
+    if ((Invoke-Compose $Settings @("up", "-d", "--wait", "--no-recreate", "db")) -ne 0) {
+        Fail "The database did not start, so nothing was backed up or updated. `"$ScriptName logs db`" shows what it said."
+    }
     Invoke-Backup $Settings $Arguments
 
     $tag = "$($Settings.SYLOU_IMAGE_TAG)"
@@ -717,6 +813,7 @@ function Invoke-RemoveInstall($Settings, [string[]]$Arguments) {
 
 function Invoke-Start($Settings) {
     Test-DockerReady
+    Repair-MovedFolder $Settings
     if ((Invoke-Compose $Settings @("up", "-d", "--wait")) -ne 0) { Fail "Sylou did not start." }
     # The functions read the API keys once, as they start, and `up` leaves a
     # running container as it is when only a key's file changed: started

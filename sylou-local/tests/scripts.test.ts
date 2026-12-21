@@ -19,6 +19,12 @@ const PACKAGE_DIR = fromFileUrl(new URL("../", import.meta.url));
 const WINDOWS = Deno.build.os === "windows";
 const SECRET_VALUE = "SECRET-VALUE-THAT-MUST-NEVER-BE-PRINTED";
 
+/** The rule `moved` runs in the tools image, which the fake docker runs too. */
+const MOVED_RULE = new URL("../tools/moved.ts", import.meta.url).href;
+
+/** The parts `up` makes, as the fake docker keeps them. */
+const PARTS = ["entry", "web", "gateway", "functions", "db", "auth", "rest", "storage", "migrate"];
+
 const SECRET_FILES = [
   "jwt_secret",
   "anon_key",
@@ -31,10 +37,38 @@ const SECRET_FILES = [
   "pgrst_db_uri",
 ];
 
-/** A Docker that writes a log of what it was asked, and makes the secrets. */
+/**
+ * A Docker that writes a log of what it was asked, makes the secrets, and
+ * keeps the folder each part of the install was made from, as Compose does.
+ */
 const FAKE_DOCKER = `
 const log = Deno.env.get("FAKE_DOCKER_LOG");
 if (log) Deno.writeTextFileSync(log, Deno.args.join(" ") + "\\n", { append: true });
+
+// The host side of "-v <host>:<inside>[:ro]". The host side carries a drive
+// letter with a colon of its own, so the read-only suffix comes off first; and
+// a POSIX shell on Windows rewrites "<host>:/inside" to "<host>;C:/inside" on
+// its way through.
+function mounted() {
+  const mount = (Deno.args[Deno.args.indexOf("-v") + 1] ?? "").replace(/:(ro|rw)$/, "");
+  return mount.includes(";") ? mount.slice(0, mount.indexOf(";")) : mount.slice(0, mount.lastIndexOf(":"));
+}
+
+// Each part there is, and the folder it was made from.
+const statePath = Deno.env.get("FAKE_DOCKER_STATE");
+let parts = {};
+try {
+  parts = JSON.parse(Deno.readTextFileSync(statePath));
+} catch {
+  // No parts yet.
+}
+const save = () => statePath && Deno.writeTextFileSync(statePath, JSON.stringify(parts));
+
+// The folder a compose command runs from, as Compose writes it on what it
+// makes: an absolute path, with Windows' own separators on Windows.
+const compose = Deno.args[0] === "compose";
+const given = Deno.args[Deno.args.indexOf("--project-directory") + 1] ?? "";
+const folder = Deno.build.os === "windows" ? given.replaceAll("/", "\\\\") : given;
 
 if (Deno.args[0] === "version") {
   console.log("28.3.3");
@@ -47,12 +81,61 @@ if (Deno.args.includes("config") && Deno.args.includes("--images")) {
   Deno.exit(0);
 }
 
+// docker compose ... ps -a -q: every part, wherever it was made from
+if (compose && Deno.args.includes("ps")) {
+  for (const part of Object.keys(parts)) console.log("fake-" + part);
+  Deno.exit(0);
+}
+
+if (compose && Deno.args.includes("down")) {
+  parts = {};
+  save();
+  Deno.exit(0);
+}
+
+// up makes the parts that are missing, from this folder, and leaves the others
+// as they are, as Compose leaves a part handed nothing but secrets: how a
+// renamed folder stopped Sylou from starting (2026-12-11).
+if (compose && Deno.args.includes("up")) {
+  const named = Deno.args.slice(Deno.args.indexOf("up") + 1).filter((arg) => !arg.startsWith("-"));
+  for (const part of named.length > 0 ? named : ${JSON.stringify(PARTS)}) {
+    if (!parts[part] || Deno.args.includes("--force-recreate")) parts[part] = folder;
+  }
+  save();
+  Deno.exit(0);
+}
+
+// docker inspect --format {{json .Config.Labels}} <id>...
+if (Deno.args[0] === "inspect") {
+  for (const id of Deno.args.slice(3)) {
+    const part = id.replace(/^fake-/, "");
+    console.log(JSON.stringify({
+      "com.docker.compose.project": "sylou",
+      "com.docker.compose.service": part,
+      "com.docker.compose.project.working_dir": parts[part],
+      "com.docker.compose.oneoff": "False",
+    }));
+  }
+  Deno.exit(0);
+}
+
+// docker run --rm --network none -v <file>:/facts.json:ro <image> moved <folder>:
+// the tools image's own rule, on the facts the script wrote.
+if (Deno.args[0] === "run" && Deno.args.includes("moved")) {
+  const text = Deno.readTextFileSync(mounted());
+  const kept = Deno.env.get("FAKE_DOCKER_MOVED_FACTS");
+  if (kept) Deno.writeTextFileSync(kept, text);
+  const exit = Deno.env.get("FAKE_DOCKER_MOVED_EXIT");
+  if (exit) Deno.exit(Number(exit));
+  const { decide, parseMovedFacts } = await import(${JSON.stringify(MOVED_RULE)});
+  const { code, lines } = decide(parseMovedFacts(text), Deno.args[Deno.args.length - 1]);
+  for (const line of lines) console.log(line);
+  Deno.exit(code);
+}
+
 // docker run --rm -v <folder>:/out <image> secrets
 if (Deno.args[0] === "run" && Deno.args.includes("secrets")) {
-  const mount = Deno.args[Deno.args.indexOf("-v") + 1] ?? "";
-  // "<folder>:/out", except under a POSIX shell on Windows, which rewrites
-  // it to "<folder>;C:/out" on its way through.
-  const folder = mount.includes(";") ? mount.slice(0, mount.indexOf(";")) : mount.slice(0, mount.lastIndexOf(":"));
+  const folder = mounted();
   const names = ${JSON.stringify(SECRET_FILES)};
   for (const name of names) Deno.writeTextFileSync(folder + "/" + name, ${JSON.stringify(SECRET_VALUE)} + "-" + name);
   for (const name of ["anthropic_api_key", "mistral_api_key", "deepseek_api_key", "brave_search_api_key"]) {
@@ -64,10 +147,7 @@ if (Deno.args[0] === "run" && Deno.args.includes("secrets")) {
 
 // docker compose run --rm -v <file>:/facts.json:ro tools doctor
 if (Deno.args.includes("doctor")) {
-  // "<host file>:/facts.json:ro" - and the host side carries a drive letter
-  // with a colon of its own, so the read-only suffix comes off first.
-  const mount = (Deno.args[Deno.args.indexOf("-v") + 1] ?? "").replace(/:(ro|rw)$/, "");
-  const from = mount.includes(";") ? mount.slice(0, mount.indexOf(";")) : mount.slice(0, mount.lastIndexOf(":"));
+  const from = mounted();
   const facts = Deno.env.get("FAKE_DOCKER_FACTS");
   if (facts && from) Deno.copyFileSync(from, facts);
   console.log("doctor: the facts were read");
@@ -89,6 +169,10 @@ interface Install {
   log: string;
   /** Where the fake docker writes what `doctor` handed it on stdin. */
   facts: string;
+  /** Where it writes what the scripts handed the `moved` check. */
+  movedFacts: string;
+  /** Where it keeps its parts, and the folder each was made from. */
+  state: string;
   binDir: string;
   port: number;
 }
@@ -132,7 +216,15 @@ async function stagedInstall(folderName = "sylou local", port = freePort()): Pro
   await Deno.writeTextFile(join(binDir, "docker"), `#!/bin/sh\nexec deno run --allow-all "${posix(fake)}" "$@"\n`);
   if (!WINDOWS) await Deno.chmod(join(binDir, "docker"), 0o755);
 
-  return { dir, log: join(root, "docker.log"), facts: join(root, "facts.json"), binDir, port };
+  return {
+    dir,
+    log: join(root, "docker.log"),
+    facts: join(root, "facts.json"),
+    movedFacts: join(root, "moved-facts.json"),
+    state: join(root, "docker-state.json"),
+    binDir,
+    port,
+  };
 }
 
 /** C:\a\b as a POSIX shell on Windows wants it: /c/a/b. */
@@ -140,6 +232,19 @@ function posix(path: string): string {
   const drive = path.match(/^([A-Za-z]):[\\/]/);
   if (!drive) return path;
   return `/${drive[1].toLowerCase()}/${path.slice(3).replace(/\\/g, "/")}`;
+}
+
+/**
+ * Whether a path names this folder, as the computer resolves it. GitHub's
+ * Windows machines hand out the temp folder by its short 8.3 name (RUNNER~1
+ * for runneradmin), and Windows PowerShell opens it by its full one.
+ */
+function isFolder(path: string, folder: string): boolean {
+  try {
+    return Deno.realPathSync(path) === Deno.realPathSync(folder);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -195,6 +300,8 @@ async function runSylou(
         PATH: `${install.binDir};${Deno.env.get("PATH")}`,
         FAKE_DOCKER_LOG: install.log,
         FAKE_DOCKER_FACTS: install.facts,
+        FAKE_DOCKER_MOVED_FACTS: install.movedFacts,
+        FAKE_DOCKER_STATE: install.state,
         ...extraEnv,
       },
       stdout: "piped",
@@ -207,6 +314,8 @@ async function runSylou(
         PATH: `${WINDOWS ? posix(install.binDir) : install.binDir}:${Deno.env.get("PATH")}`,
         FAKE_DOCKER_LOG: WINDOWS ? posix(install.log) : install.log,
         FAKE_DOCKER_FACTS: WINDOWS ? posix(install.facts) : install.facts,
+        FAKE_DOCKER_MOVED_FACTS: WINDOWS ? posix(install.movedFacts) : install.movedFacts,
+        FAKE_DOCKER_STATE: WINDOWS ? posix(install.state) : install.state,
         HOME: Deno.env.get("HOME") ?? "",
         ...extraEnv,
       },
@@ -450,6 +559,15 @@ Deno.test("doctor hands the computer's own facts to the tools image", async () =
     assertEquals(facts.secrets.syncedTo, null);
     assertEquals(facts.packageVersion, "dev");
 
+    // Each container's labels, for doctor to say whether one was made from
+    // another folder - and the folder to compare with, as Compose is given it.
+    assertEquals(facts.containers.length, PARTS.length);
+    for (const labels of facts.containers) {
+      assert(isFolder(labels["com.docker.compose.project.working_dir"], install.dir), JSON.stringify(labels));
+    }
+    const asked = (await Deno.readTextFile(install.log)).split("\n").find((line) => line.includes(" tools doctor ")) ?? "";
+    assert(isFolder(asked.slice(asked.indexOf(" tools doctor ") + " tools doctor ".length), install.dir), asked);
+
     // The facts travel past the secrets without picking any up.
     const asText = JSON.stringify(facts);
     assert(!asText.includes(SECRET_VALUE), "a secret travelled with doctor's facts");
@@ -661,15 +779,200 @@ Deno.test("update backs up, starts the new version, then makes the letter box an
       assertEquals(code, 0, `${shell}: ${out}`);
       const log = (await Deno.readTextFile(install.log)).split("\n");
       const ups = log.filter((line) => line.includes(" up "));
-      assertEquals(ups.length, 2, `${shell}:\n${ups.join("\n")}`);
-      assert(ups[0].endsWith(" up -d --wait"), `${shell}: ${ups[0]}`);
+      assertEquals(ups.length, 3, `${shell}:\n${ups.join("\n")}`);
+      // The database first, as it is, for the backup to read.
+      assert(ups[0].endsWith(" up -d --wait --no-recreate db"), `${shell}: ${ups[0]}`);
+      assert(ups[1].endsWith(" up -d --wait"), `${shell}: ${ups[1]}`);
       // Compose remakes a service for a new image, not for a file it mounts:
       // made anew, the letter box reads the entry.conf this release ships.
-      assert(ups[1].endsWith(" up -d --wait --no-deps --force-recreate entry"), `${shell}: ${ups[1]}`);
-      // And the backup came before any of it.
+      assert(ups[2].endsWith(" up -d --wait --no-deps --force-recreate entry"), `${shell}: ${ups[2]}`);
+      // And the backup came before the new version.
       const dump = log.findIndex((line) => line.includes(" dump"));
-      assert(dump >= 0 && dump < log.indexOf(ups[0]), `${shell}: no backup before the update:\n${log.join("\n")}`);
+      assert(dump > log.indexOf(ups[0]) && dump < log.indexOf(ups[1]), `${shell}: no backup before the update:\n${log.join("\n")}`);
       assertEquals([...Deno.readDirSync(into)].length, 1, shell);
+    } finally {
+      await Deno.remove(into, { recursive: true });
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// A folder that was moved or renamed
+// ---------------------------------------------------------------------------
+
+/** The fake docker's parts, and the folder each was made from. */
+async function madeFrom(install: Install): Promise<Record<string, string>> {
+  try {
+    return JSON.parse(await Deno.readTextFile(install.state));
+  } catch {
+    return {};
+  }
+}
+
+/** As if these parts had last been made from another folder. */
+async function startedFrom(install: Install, folder: string, parts: string[]) {
+  const state = await madeFrom(install);
+  for (const part of parts) state[part] = folder;
+  await Deno.writeTextFile(install.state, JSON.stringify(state));
+}
+
+/** The lines of the fake docker's log, and where the first one of each kind is. */
+async function logOf(install: Install) {
+  const lines = (await Deno.readTextFile(install.log).catch(() => "")).trim().split("\n");
+  return {
+    lines,
+    at: (kind: (line: string) => boolean) => lines.findIndex(kind),
+  };
+}
+
+const isCheck = (line: string) => line.startsWith("run ") && line.includes(" moved ");
+const isDown = (line: string) => line.endsWith(" down");
+const isUp = (line: string) => line.endsWith(" up -d --wait");
+
+const exists = (path: string) => Deno.stat(path).then(() => true, () => false);
+
+const bothShells = async () => WINDOWS && !(await haveSh()) ? ["native"] as const : ["native", "sh"] as const;
+
+// What a rename did on 2026-12-11: the first start from the new folder made
+// the parts with a folder of their own again, kept the ones handed nothing but
+// secrets, and those could not start.
+Deno.test("start after the folder was moved takes away the parts made there, and makes them all from here", async () => {
+  for (const shell of await bothShells()) {
+    const install = await stagedInstall();
+    const old = join(install.dir, "..", "the old folder");
+    try {
+      assertEquals((await runSylou(install, ["setup"], shell)).code, 0);
+      await startedFrom(install, old, ["auth", "rest", "storage"]);
+      await Deno.truncate(install.log, 0);
+
+      const { code, out } = await runSylou(install, ["start"], shell);
+      assertEquals(code, 0, `${shell}: ${out}`);
+      assertStringIncludes(out, "another folder", shell);
+      assertStringIncludes(out, old, shell);
+      assertStringIncludes(out, "Your writing stays where it is", shell);
+
+      // Looked, took every profile's parts away, then started.
+      const log = await logOf(install);
+      const down = log.at(isDown);
+      assert(log.at(isCheck) >= 0 && down > log.at(isCheck) && log.at(isUp) > down, `${shell}:\n${log.lines.join("\n")}`);
+      assertStringIncludes(log.lines[down], " --profile * down", shell);
+      for (const [part, from] of Object.entries(await madeFrom(install))) {
+        assert(isFolder(from, install.dir), `${shell}: ${part} is still made from ${from}`);
+      }
+
+      // What the check was handed, and that it went once read.
+      const facts = JSON.parse(await Deno.readTextFile(install.movedFacts));
+      assertEquals(facts.platform, WINDOWS && shell === "native" ? "windows" : Deno.build.os === "darwin" ? "macos" : "linux");
+      assertEquals(facts.secretsHere, true);
+      assertEquals(facts.containers.length, PARTS.length);
+      assert(!JSON.stringify(facts).includes(SECRET_VALUE), "a secret travelled with the facts");
+      assertEquals(await exists(join(install.dir, "moved-facts.json")), false, `${shell} left moved-facts.json behind`);
+    } finally {
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
+// Windows PowerShell reads what a program prints in the console's own code
+// page: read that way, a folder name with an accent would be another folder,
+// and every start would take Sylou down first.
+Deno.test("start from the folder Sylou was made from changes nothing, accents and all", async () => {
+  for (const shell of await bothShells()) {
+    const install = await stagedInstall("sylou été");
+    try {
+      assertEquals((await runSylou(install, ["setup"], shell)).code, 0);
+      await Deno.truncate(install.log, 0);
+
+      const { code, out } = await runSylou(install, ["start"], shell);
+      assertEquals(code, 0, `${shell}: ${out}`);
+      assert(!out.includes("another folder"), `${shell}: ${out}`);
+      const log = await logOf(install);
+      assert(log.at(isCheck) >= 0, `${shell}: the folder was not checked\n${log.lines.join("\n")}`);
+      assertEquals(log.at(isDown), -1, `${shell}: Sylou was taken down\n${log.lines.join("\n")}`);
+      assertEquals(log.lines.filter((line) => line.includes(" up ")).length, 2, `${shell}:\n${log.lines.join("\n")}`);
+    } finally {
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
+// An install unpacked into a new folder, and started there before its config
+// folder came with it: taking the running one away would leave nothing that
+// can start.
+Deno.test("a folder with no secrets of its own changes nothing, and says where Sylou runs from", async () => {
+  for (const shell of await bothShells()) {
+    const install = await stagedInstall();
+    const old = join(install.dir, "..", "where it runs");
+    try {
+      await startedFrom(install, old, PARTS);
+      const { code, out } = await runSylou(install, ["start"], shell);
+      assertEquals(code, 1, `${shell}: ${out}`);
+      assertStringIncludes(out, old, shell);
+      assertStringIncludes(out, "nothing was changed", shell);
+      const log = await logOf(install);
+      assertEquals(log.at(isDown), -1, `${shell}:\n${log.lines.join("\n")}`);
+      assertEquals(log.at((line) => line.includes(" up ")), -1, `${shell}:\n${log.lines.join("\n")}`);
+      assertEquals(Object.values(await madeFrom(install)).filter((from) => from !== old), [], shell);
+      assertEquals(await exists(join(install.dir, "moved-facts.json")), false, `${shell} left moved-facts.json behind`);
+    } finally {
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
+// An older tools image, or one Docker could not run: the check is left out,
+// and the command does what it did before there was one.
+Deno.test("when the folder cannot be checked, start says so and carries on", async () => {
+  for (const shell of await bothShells()) {
+    const install = await stagedInstall();
+    try {
+      assertEquals((await runSylou(install, ["setup"], shell)).code, 0);
+      await startedFrom(install, join(install.dir, "..", "elsewhere"), ["auth"]);
+      await Deno.truncate(install.log, 0);
+
+      const { code, out } = await runSylou(install, ["start"], shell, { FAKE_DOCKER_MOVED_EXIT: "125" });
+      assertEquals(code, 0, `${shell}: ${out}`);
+      assertStringIncludes(out, "Could not check", shell);
+      const log = await logOf(install);
+      assertEquals(log.at(isDown), -1, `${shell}:\n${log.lines.join("\n")}`);
+      assert(log.at(isUp) > log.at(isCheck), `${shell}:\n${log.lines.join("\n")}`);
+    } finally {
+      await Deno.remove(join(install.dir, ".."), { recursive: true });
+    }
+  }
+});
+
+// The backup reads the database, which therefore has to run first - after a
+// move it does not, and neither does it after `stop`.
+Deno.test("update takes the other folder's parts away, starts the database, backs up, then updates", async () => {
+  for (const shell of await bothShells()) {
+    const install = await stagedInstall();
+    const into = await Deno.makeTempDir({ prefix: "sylou-backups-" });
+    try {
+      assertEquals((await runSylou(install, ["setup"], shell)).code, 0);
+      await startedFrom(install, join(install.dir, "..", "the old folder"), ["db", "auth", "rest", "storage"]);
+      await Deno.truncate(install.log, 0);
+
+      const { code, out } = await runSylou(install, ["update", shell === "sh" && WINDOWS ? posix(into) : into], shell);
+      assertEquals(code, 0, `${shell}: ${out}`);
+      assertEquals([...Deno.readDirSync(into)].length, 1, `${shell}: no backup was made`);
+
+      const log = await logOf(install);
+      const steps = [
+        log.at(isCheck),
+        log.at(isDown),
+        log.at((line) => line.endsWith(" up -d --wait --no-recreate db")),
+        log.at((line) => line.endsWith(" dump")),
+        log.at((line) => line.endsWith(" build")),
+        log.at(isUp),
+        log.at((line) => line.endsWith(" up -d --wait --no-deps --force-recreate entry")),
+        log.at((line) => line.includes(" doctor")),
+      ];
+      assert(steps.every((step, i) => step >= 0 && (i === 0 || step > steps[i - 1])), `${shell}: ${steps}\n${log.lines.join("\n")}`);
+      for (const [part, from] of Object.entries(await madeFrom(install))) {
+        assert(isFolder(from, install.dir), `${shell}: ${part} is still made from ${from}`);
+      }
     } finally {
       await Deno.remove(into, { recursive: true });
       await Deno.remove(join(install.dir, ".."), { recursive: true });

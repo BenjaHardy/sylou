@@ -22,6 +22,7 @@ import { assert, assertEquals, assertMatch, assertNotEquals, assertStringInclude
 import { fromFileUrl, join } from "https://deno.land/std@0.224.0/path/mod.ts";
 import { LOCAL_ONLY_MODEL_MESSAGE } from "../../supabase/functions/_shared/_local_only.ts";
 import { FAKE_MODEL, FAKE_REPLY, FAKE_VERSION, FAKE_WINDOW, type SeenRequest } from "./fake-ollama.ts";
+import { sameFolder } from "../tools/moved.ts";
 
 const PACKAGE_DIR = (Deno.env.get("SYLOU_PACKAGE_DIR") ?? fromFileUrl(new URL("../", import.meta.url))).replace(/[\\/]+$/, "");
 const LABEL = "package-test";
@@ -347,6 +348,8 @@ interface Container {
   running: boolean;
   exitCode: number;
   oneOff: boolean;
+  /** The folder Compose made it from. */
+  madeFrom: string;
   /** Network name -> this container's address on it. */
   networks: Record<string, string>;
   /** host address:port of each published port. */
@@ -375,6 +378,7 @@ async function containers(): Promise<Container[]> {
     running: detail.State.Running,
     exitCode: detail.State.ExitCode,
     oneOff: detail.Config.Labels["com.docker.compose.oneoff"] === "True",
+    madeFrom: detail.Config.Labels["com.docker.compose.project.working_dir"] ?? "",
     networks: Object.fromEntries(
       Object.entries(detail.NetworkSettings.Networks ?? {}).map(([name, network]) => [name, network.IPAddress]),
     ),
@@ -1426,3 +1430,63 @@ live("the door: still answers once an update has made it anew at another address
 live("logs: still no secret, key or writing in any log, after all of that (T19)", async () => {
   await assertNothingInLogs();
 });
+
+// ---------------------------------------------------------------------------
+// A folder that was moved or renamed
+//
+// Last, because each start from another folder makes every part afresh, and
+// the logs above are read before that.
+// ---------------------------------------------------------------------------
+
+/** A folder and everything in it, copied as it is. */
+function copyFolder(from: string, to: string) {
+  Deno.mkdirSync(to, { recursive: true });
+  for (const entry of Deno.readDirSync(from)) {
+    if (entry.isDirectory) copyFolder(join(from, entry.name), join(to, entry.name));
+    else if (entry.isFile) Deno.copyFileSync(join(from, entry.name), join(to, entry.name));
+  }
+}
+
+/** Each part not made from `folder`, and the folder it was made from. */
+async function madeElsewhereThan(folder: string): Promise<string[]> {
+  return (await containers())
+    .filter((container) => !container.oneOff && !sameFolder(container.madeFrom, folder))
+    .map((container) => `${container.service}: ${container.madeFrom}`);
+}
+
+live("a moved folder: start from the new place makes every part from there, and from the old one once back", async () => {
+  // The install's folder as a move leaves it, beside the original.
+  const root = Deno.makeTempDirSync({ prefix: "sylou-package-moved-" });
+  const moved = join(root, "sylou-local");
+  copyFolder(install.dir, moved);
+  let back: Awaited<ReturnType<typeof sylou>> | undefined;
+  try {
+    const there = await run("sh", [join(moved, "sylou"), "start"], { cwd: moved });
+    assertEquals(there.code, 0, hide(there.out + there.err));
+    assertStringIncludes(there.out, "another folder");
+    assertStringIncludes(there.out, install.dir);
+    assertEquals(await madeElsewhereThan(moved), [], "a part was not made from the new folder");
+    await waitForFunctions();
+  } finally {
+    // Back where the install lives, whatever happened above: `sylou remove`
+    // runs from there once these checks are done.
+    back = await sylou("start");
+    Deno.removeSync(root, { recursive: true });
+  }
+  assertEquals(back.code, 0, hide(back.out + back.err));
+  assertStringIncludes(back.out, moved);
+  assertEquals(await madeElsewhereThan(install.dir), [], "a part was not made from the install's own folder again");
+  await waitForFunctions();
+  // The writing stayed where it was, in Docker's volumes.
+  const writing = await http(`/rest/v1/writing_content?project_id=eq.${project}&select=content`, { token: alice.access });
+  assertEquals(writing.json(), [{ content: `<p>Written before the backup: ${MARKER}</p>` }]);
+
+  // From the folder it already runs from, start takes nothing away.
+  const before = await service("db");
+  const again = await sylou("start");
+  assertEquals(again.code, 0, hide(again.out + again.err));
+  assert(!again.out.includes("another folder"), again.out);
+  assertEquals((await service("db")).id, before.id, "the database was made again");
+  const left = [...Deno.readDirSync(install.dir)].some((entry) => entry.name === "moved-facts.json");
+  assert(!left, "start left moved-facts.json behind");
+}, { step: true });

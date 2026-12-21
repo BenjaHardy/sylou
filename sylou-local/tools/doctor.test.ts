@@ -248,6 +248,28 @@ Deno.test("secrets other accounts can read, and a folder that is synced away", (
   assertStringIncludes(of(found, "synced")!.todo!, "another computer");
 });
 
+Deno.test("parts made from another folder are a line of their own, which names no folder", () => {
+  const here = "C:\\Users\\someone\\sylou-local";
+  const before = "C:\\Users\\someone\\sylou-local-before";
+  const part = (service: string, folder: string) => ({
+    "com.docker.compose.project": "sylou",
+    "com.docker.compose.service": service,
+    "com.docker.compose.project.working_dir": folder,
+  });
+
+  const moved = checks({ ...HEALTHY, folder: here, containers: [part("db", here), part("auth", before)] }, {}, NOW);
+  const line = of(moved, "folder")!;
+  assertEquals(line.verdict, "act");
+  assertStringIncludes(line.todo!, "sylou start");
+  // A path says whose computer this is, and the report is for pasting.
+  const report = render(moved);
+  assert(!report.includes("someone"), "the report named a folder");
+
+  // Made from here, or nothing to compare with: no line at all.
+  assertEquals(of(checks({ ...HEALTHY, folder: here, containers: [part("db", here)] }, {}, NOW), "folder"), undefined);
+  assertEquals(of(checks({ ...HEALTHY, containers: [part("auth", before)] }, {}, NOW), "folder"), undefined);
+});
+
 Deno.test("a database that does not answer is a line of its own", () => {
   const down = checks(HEALTHY, { databaseReachable: false }, NOW);
   assertEquals(of(down, "database")!.verdict, "act");

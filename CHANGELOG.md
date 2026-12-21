@@ -2,6 +2,17 @@
 
 Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends with an **Upgrading** note for self-hosters.
 
+## [Unreleased]
+
+### Sylou Local
+- `sylou start` and `sylou update` work after the install's folder was
+  moved or renamed: the parts Docker had made from the old folder, which can
+  no longer start, are taken away and made afresh from the new one. Your
+  writing stays where it is. `sylou doctor` says when a part was made from
+  another folder.
+- `sylou update` starts the database before its backup, so it also works on
+  an install that was stopped.
+
 ## [0.8.0] - 2026-12-14
 
 Sylou Local: the whole of Sylou on your own computer, with local AI models
@@ -229,6 +240,7 @@ and web search, the FLOW analysis scoring four pillars and assigning one of
 16 collaboration styles, shareable FLOW reports, and the Supabase + Vercel
 self-hosting path. Code under AGPL-3.0, FLOW methodology under CC BY-SA 4.0.
 
+[Unreleased]: https://github.com/BenjaHardy/sylou/compare/v0.8.0...HEAD
 [0.8.0]: https://github.com/BenjaHardy/sylou/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BenjaHardy/sylou/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BenjaHardy/sylou/compare/v0.5.0...v0.6.0

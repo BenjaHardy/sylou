@@ -133,6 +133,7 @@ Deno.test("the package holds every file the recipe mounts and the commands read"
     ] as const) {
       for (const match of read(script).matchAll(pattern)) {
         if (match[1] === "config") continue; // made by setup
+        if (match[1] === "moved-facts.json") continue; // written by start and update, then taken away
         assert(files.includes(match[1]), `${script} reads ${match[1]}, which the package lacks`);
       }
     }
