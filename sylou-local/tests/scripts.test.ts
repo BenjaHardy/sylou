@@ -14,7 +14,6 @@
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { fromFileUrl, join } from "https://deno.land/std@0.224.0/path/mod.ts";
 import { FAKE_MODEL, FAKE_VERSION, FAKE_WINDOW, fakeOllama } from "./fake-ollama.ts";
-import { sameFolder } from "../tools/moved.ts";
 
 const PACKAGE_DIR = fromFileUrl(new URL("../", import.meta.url));
 const WINDOWS = Deno.build.os === "windows";
@@ -233,6 +232,19 @@ function posix(path: string): string {
   const drive = path.match(/^([A-Za-z]):[\\/]/);
   if (!drive) return path;
   return `/${drive[1].toLowerCase()}/${path.slice(3).replace(/\\/g, "/")}`;
+}
+
+/**
+ * Whether a path names this folder, as the computer resolves it. GitHub's
+ * Windows machines hand out the temp folder by its short 8.3 name (RUNNER~1
+ * for runneradmin), and Windows PowerShell opens it by its full one.
+ */
+function isFolder(path: string, folder: string): boolean {
+  try {
+    return Deno.realPathSync(path) === Deno.realPathSync(folder);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -551,10 +563,10 @@ Deno.test("doctor hands the computer's own facts to the tools image", async () =
     // another folder - and the folder to compare with, as Compose is given it.
     assertEquals(facts.containers.length, PARTS.length);
     for (const labels of facts.containers) {
-      assert(sameFolder(labels["com.docker.compose.project.working_dir"], install.dir), JSON.stringify(labels));
+      assert(isFolder(labels["com.docker.compose.project.working_dir"], install.dir), JSON.stringify(labels));
     }
     const asked = (await Deno.readTextFile(install.log)).split("\n").find((line) => line.includes(" tools doctor ")) ?? "";
-    assert(sameFolder(asked.slice(asked.indexOf(" tools doctor ") + " tools doctor ".length), install.dir), asked);
+    assert(isFolder(asked.slice(asked.indexOf(" tools doctor ") + " tools doctor ".length), install.dir), asked);
 
     // The facts travel past the secrets without picking any up.
     const asText = JSON.stringify(facts);
@@ -846,7 +858,7 @@ Deno.test("start after the folder was moved takes away the parts made there, and
       assert(log.at(isCheck) >= 0 && down > log.at(isCheck) && log.at(isUp) > down, `${shell}:\n${log.lines.join("\n")}`);
       assertStringIncludes(log.lines[down], " --profile * down", shell);
       for (const [part, from] of Object.entries(await madeFrom(install))) {
-        assert(sameFolder(from, install.dir), `${shell}: ${part} is still made from ${from}`);
+        assert(isFolder(from, install.dir), `${shell}: ${part} is still made from ${from}`);
       }
 
       // What the check was handed, and that it went once read.
@@ -959,7 +971,7 @@ Deno.test("update takes the other folder's parts away, starts the database, back
       ];
       assert(steps.every((step, i) => step >= 0 && (i === 0 || step > steps[i - 1])), `${shell}: ${steps}\n${log.lines.join("\n")}`);
       for (const [part, from] of Object.entries(await madeFrom(install))) {
-        assert(sameFolder(from, install.dir), `${shell}: ${part} is still made from ${from}`);
+        assert(isFolder(from, install.dir), `${shell}: ${part} is still made from ${from}`);
       }
     } finally {
       await Deno.remove(into, { recursive: true });
