@@ -422,6 +422,9 @@ function Get-HostFacts($Settings) {
 function Invoke-Doctor($Settings) {
     Test-DockerReady
     $facts = Get-HostFacts $Settings | ConvertTo-Json -Depth 8 -Compress
+    # The containers' labels go in as Docker wrote them, beside the rest.
+    $labels = Get-ContainerLabels $Settings
+    $facts = $facts.Substring(0, $facts.LastIndexOf("}")) + ',"containers":[' + ($labels -join ",") + ']}'
 
     # The facts travel as a file, not down a pipe. What PowerShell puts at the
     # head of a pipe depends on the computer - a byte-order mark on some, none
@@ -430,7 +433,7 @@ function Invoke-Doctor($Settings) {
     $file = Join-Path $ConfigDir "doctor-facts.json"
     [System.IO.File]::WriteAllText($file, $facts, (New-Object System.Text.UTF8Encoding $false))
     try {
-        $all = (Get-ComposeArgs $Settings) + @("run", "--rm", "-v", "${file}:/facts.json:ro", "tools", "doctor")
+        $all = (Get-ComposeArgs $Settings) + @("run", "--rm", "-v", "${file}:/facts.json:ro", "tools", "doctor", $PackageDir)
         & docker @all | Out-Host
         $code = $LASTEXITCODE
     } finally {

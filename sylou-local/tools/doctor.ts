@@ -9,6 +9,7 @@
 // Every line says what was looked at, why it matters and what to do. Nothing
 // shaped like a secret is ever printed, and the report ends by saying so, in
 // as many words, because its whole purpose is to be pasted into an issue.
+import { madeElsewhere } from "./moved.ts";
 
 /** What the script on the computer found. Everything is optional: a check it
  * could not make says so rather than guessing. */
@@ -44,6 +45,11 @@ export interface HostFacts {
   };
   /** The port this install answers on. */
   port?: number;
+  /** Each of this install's containers' labels, as `docker inspect` gives them. */
+  containers?: unknown[];
+  /** The folder the commands run from. It comes on the command line, the way
+   *  the scripts hand it to Compose, rather than in the facts file. */
+  folder?: string;
 }
 
 /** What doctor itself can see from inside Docker. */
@@ -384,6 +390,20 @@ export function checks(host: HostFacts, inside: InsideFacts = {}, now = Date.now
     }
   }
 
+  // Only when it is so, and without naming a folder: a path says whose
+  // computer this is, and the report is meant to be pasted where anyone reads.
+  if (host.containers && host.folder && madeElsewhere(host.containers, host.folder, host.platform).length > 0) {
+    add({
+      id: "folder",
+      title: "Where Sylou was started",
+      verdict: "act",
+      found: "some of its parts were made from another folder",
+      todo:
+        "Run `sylou start` from the folder you keep Sylou in: it makes them again from there. A part made " +
+        "from a folder that has since been moved or renamed cannot start.",
+    });
+  }
+
   // ---- What doctor can see from the inside ---------------------------------
   if (inside.databaseReachable === false) {
     add({
@@ -522,8 +542,9 @@ async function readFactsFromInput(): Promise<HostFacts> {
   return parseFacts(new TextDecoder().decode(everything));
 }
 
-export async function doctor(): Promise<number> {
+export async function doctor(folder?: string): Promise<number> {
   const host = await readFacts();
+  if (folder) host.folder = folder;
   const inside = await look();
   const found = checks(host, inside);
   console.log(render(found));

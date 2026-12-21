@@ -547,6 +547,15 @@ Deno.test("doctor hands the computer's own facts to the tools image", async () =
     assertEquals(facts.secrets.syncedTo, null);
     assertEquals(facts.packageVersion, "dev");
 
+    // Each container's labels, for doctor to say whether one was made from
+    // another folder - and the folder to compare with, as Compose is given it.
+    assertEquals(facts.containers.length, PARTS.length);
+    for (const labels of facts.containers) {
+      assert(sameFolder(labels["com.docker.compose.project.working_dir"], install.dir), JSON.stringify(labels));
+    }
+    const asked = (await Deno.readTextFile(install.log)).split("\n").find((line) => line.includes(" tools doctor ")) ?? "";
+    assert(sameFolder(asked.slice(asked.indexOf(" tools doctor ") + " tools doctor ".length), install.dir), asked);
+
     // The facts travel past the secrets without picking any up.
     const asText = JSON.stringify(facts);
     assert(!asText.includes(SECRET_VALUE), "a secret travelled with doctor's facts");

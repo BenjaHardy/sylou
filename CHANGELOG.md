@@ -8,7 +8,8 @@ Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends w
 - `sylou start` and `sylou update` work after the install's folder was
   moved or renamed: the parts Docker had made from the old folder, which can
   no longer start, are taken away and made afresh from the new one. Your
-  writing stays where it is.
+  writing stays where it is. `sylou doctor` says when a part was made from
+  another folder.
 - `sylou update` starts the database before its backup, so it also works on
   an install that was stopped.
 

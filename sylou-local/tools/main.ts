@@ -22,7 +22,7 @@ const USAGE = `Sylou Local tools
   migrate                  apply Sylou's migrations to the database
   add-user <email>         make an account and print a one-time link
   reset-password <email>   print a one-time link to set a new password
-  doctor                   read the facts on standard input and report
+  doctor [folder]          read the facts in /facts.json and report
   window <model>           find the largest window that runs fast enough
   moved <folder>           were this install's parts made from another folder?
 `;
@@ -39,7 +39,7 @@ async function main(args: string[]): Promise<number> {
     case "reset-password":
       return await resetPassword(rest[0] ?? "");
     case "doctor":
-      return await doctor();
+      return await doctor(rest[0]);
     case "window":
       return await models(rest);
     case "moved":
