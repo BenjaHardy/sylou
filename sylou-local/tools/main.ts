@@ -5,6 +5,7 @@
 //   docker compose run --rm tools migrate          apply the migrations
 //   docker compose run --rm tools add-user <email> make an account
 //   docker compose run --rm tools reset-password <email>
+//   docker run --rm -v <facts>:/facts.json:ro <tools image> moved <folder>
 //
 // Each one prints what it did and nothing it should not: a secret's name and
 // length, never its value.
@@ -13,6 +14,7 @@ import { migrate } from "./migrate.ts";
 import { addUser, resetPassword } from "./users.ts";
 import { doctor } from "./doctor.ts";
 import { models } from "./models.ts";
+import { moved } from "./moved.ts";
 
 const USAGE = `Sylou Local tools
 
@@ -22,6 +24,7 @@ const USAGE = `Sylou Local tools
   reset-password <email>   print a one-time link to set a new password
   doctor                   read the facts on standard input and report
   window <model>           find the largest window that runs fast enough
+  moved <folder>           were this install's parts made from another folder?
 `;
 
 async function main(args: string[]): Promise<number> {
@@ -39,6 +42,8 @@ async function main(args: string[]): Promise<number> {
       return await doctor();
     case "window":
       return await models(rest);
+    case "moved":
+      return await moved(rest[0]);
     case undefined:
     case "help":
     case "--help":
