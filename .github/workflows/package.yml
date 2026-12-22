@@ -3,7 +3,8 @@ name: Sylou Local package
 # Builds Sylou Local's three images for each chip family, scans them, starts
 # the package from them through the real ./sylou commands on a Linux runner,
 # and runs the live checks (sylou-local/tests/package.test.ts) against it.
-# Nothing is published from here.
+# Then it sets up the newest published release and updates it to them
+# (sylou-local/tests/update.test.ts). Nothing is published from here.
 #
 # Every pull request and push to main runs it, unless only documents changed
 # (D29). Docker Desktop itself is never under test: GitHub's Windows runners
@@ -85,6 +86,13 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
+
+      # For the update test: `sylou update` downloads its images, and the
+      # ones built here are published nowhere else. It ends with the job.
+      registry:
+        image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+        ports:
+          - 5000:5000
 
     steps:
       - name: Check out code
@@ -295,6 +303,60 @@ jobs:
           SYLOU_REPLAY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54329/sylou_rls
         run: deno task test:package
 
+      # Downloaded and checked as the guide says. "Latest" is never a draft
+      # or a pre-release.
+      - name: The newest published release
+        id: published
+        run: |
+          mkdir -p "$RUNNER_TEMP/update"
+          cd "$RUNNER_TEMP/update"
+          releases=https://github.com/BenjaHardy/sylou/releases
+          curl -fsSL --retry 5 --retry-all-errors -o SHA256SUMS "$releases/latest/download/SHA256SUMS"
+          zip=$(grep -oE 'sylou-local-v[0-9]+\.[0-9]+\.[0-9]+\.zip$' SHA256SUMS)
+          tag=${zip#sylou-local-}
+          curl -fsSL --retry 5 --retry-all-errors -o "$zip" "$releases/download/${tag%.zip}/$zip"
+          sha256sum -c SHA256SUMS
+          echo "zip=$PWD/$zip" >> "$GITHUB_OUTPUT"
+
+      # The package release.yml would make from these images, under a version
+      # no release will have. Only their address differs: this runner's own
+      # registry.
+      - name: The package under test
+        working-directory: sylou-local
+        run: |
+          tag=v999.0.0-rc.1
+          registry=127.0.0.1:5000/benjahardy
+          digests=()
+          for image in web functions tools; do
+            ref="$registry/sylou-$image:$tag"
+            docker tag "ghcr.io/benjahardy/sylou-$image:ci" "$ref"
+            docker push -q "$ref"
+            digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+            digests+=("--$image" "$digest")
+          done
+          package="$RUNNER_TEMP/update/under-test"
+          deno run --allow-read --allow-write release/package.ts --tag "$tag" --date "$(date -u +%F)" \
+            "${digests[@]}" --out "$package/sylou-local"
+          sed -i "s|image: ghcr\.io/benjahardy/|image: $registry/|" "$package/sylou-local/compose.yaml"
+          if [ "$(grep -c "image: $registry/" "$package/sylou-local/compose.yaml")" != 6 ]; then
+            echo "::error title=The package under test::its six images of ours should come from this runner's registry"
+            exit 1
+          fi
+          cd "$package"
+          zip -q -r -X sylou-local.zip sylou-local
+
+      # The install the live checks ran against makes way: the two would share
+      # a name and a port.
+      - name: The update test (T28, T49)
+        working-directory: sylou-local
+        env:
+          SYLOU_UPDATE_FROM: ${{ steps.published.outputs.zip }}
+          SYLOU_UPDATE_TO: ${{ runner.temp }}/update/under-test/sylou-local.zip
+          SYLOU_UPDATE_DIR: ${{ runner.temp }}/update/install
+        run: |
+          ./sylou remove --yes
+          deno task test:update
+
       # For a release: each checked image's layers and the settings it runs
       # with, which release.yml compares with what it pushes, and the
       # functions' libraries, which it signs as the functions image's SBOM.
@@ -323,7 +385,8 @@ jobs:
         if: failure()
         working-directory: sylou-local
         run: |
-          deno run --allow-run=docker --allow-read --allow-write --allow-env tests/package-logs.ts "$RUNNER_TEMP/package-logs" .
+          deno run --allow-run=docker --allow-read --allow-write --allow-env tests/package-logs.ts "$RUNNER_TEMP/package-logs" \
+            . "$RUNNER_TEMP/update/install/sylou-local"
           cp "$RUNNER_TEMP/fake-ollama.log" "$RUNNER_TEMP/setup.log" "$RUNNER_TEMP/package-logs/" 2>/dev/null || true
 
       - name: Upload the logs

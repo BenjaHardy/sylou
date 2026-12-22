@@ -17,6 +17,9 @@
     // SYLOU_INSTANCE_LABEL=package-test; skipped where there is none. They
     // make accounts, back up, remove and restore: see tests/package.test.ts.
     "test:package": "deno test --allow-read --allow-write --allow-run=docker,sh,ss --allow-env --allow-net --allow-sys=networkInterfaces tests/package.test.ts",
+    // The update test: one package set up, then updated to another. Skipped
+    // unless it is handed both: see tests/update.test.ts.
+    "test:update": "deno test --allow-read --allow-write --allow-run=docker,sh,unzip --allow-env --allow-net tests/update.test.ts",
     // The functions image is built from functions/deno.lock (D12), and its
     // build stops when the functions load anything that file does not name.
     // After a change to the functions' imports, this writes it afresh from

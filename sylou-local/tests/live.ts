@@ -1,7 +1,7 @@
 // The live checks' helpers: the install they ask, the ways they ask it -
 // through its door, its commands and Docker - the accounts and files they
 // make in it, and how they report on the run page. The checks themselves are
-// in package.test.ts.
+// in package.test.ts and update.test.ts.
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { join } from "https://deno.land/std@0.224.0/path/mod.ts";
 
@@ -24,6 +24,8 @@ export interface Install {
   backend: string;
   egress: string;
   dbImage: string;
+  /** The image of each part `up` makes, as the recipe names it. */
+  images: Record<string, string>;
 }
 
 export function readSettings(file: string): Record<string, string> | undefined {
@@ -92,6 +94,9 @@ export async function readInstall(dir: string): Promise<Install> {
     backend: config.networks.backend.name,
     egress: config.networks.egress.name,
     dbImage: config.services.db.image,
+    images: Object.fromEntries(
+      Object.entries<{ image: string }>(config.services).map(([name, service]) => [name, service.image]),
+    ),
   };
 }
 
@@ -143,10 +148,12 @@ export function annotate(level: "error" | "notice", title: string, message: stri
 /** Set when a step the later tests stand on has failed. */
 let brokenBy: string | undefined;
 
-export function live(name: string, fn: () => Promise<void>, options: { step?: boolean } = {}) {
+/** One check, whose failure is also an annotation on the run. After a `step`
+ *  that failed, the later ones are not run. */
+export function live(name: string, fn: () => Promise<void>, options: { step?: boolean; ignore?: boolean } = {}) {
   Deno.test({
     name,
-    ignore: !install,
+    ignore: options.ignore ?? !install,
     // These drive Docker and a network; what they leave running is the
     // install, which is the point.
     sanitizeOps: false,
@@ -278,6 +285,8 @@ export function sylou(...args: string[]) {
 interface Container {
   id: string;
   service: string;
+  /** The image it was made from, as the recipe named it. */
+  image: string;
   running: boolean;
   exitCode: number;
   oneOff: boolean;
@@ -292,7 +301,7 @@ interface Container {
 /** The part of `docker inspect` read here. */
 interface Inspected {
   Id: string;
-  Config: { Labels: Record<string, string> };
+  Config: { Image: string; Labels: Record<string, string> };
   State: { Running: boolean; ExitCode: number };
   NetworkSettings: {
     Networks?: Record<string, { IPAddress: string }>;
@@ -308,6 +317,7 @@ export async function containers(): Promise<Container[]> {
   return details.map((detail) => ({
     id: detail.Id,
     service: detail.Config.Labels["com.docker.compose.service"],
+    image: detail.Config.Image,
     running: detail.State.Running,
     exitCode: detail.State.ExitCode,
     oneOff: detail.Config.Labels["com.docker.compose.oneoff"] === "True",
@@ -557,7 +567,7 @@ export function docx(text: string): Uint8Array<ArrayBuffer> {
 }
 
 // ---------------------------------------------------------------------------
-// Accounts, and the files they import
+// Accounts, and what they write and import
 // ---------------------------------------------------------------------------
 
 export interface Account {
@@ -573,6 +583,48 @@ export async function signIn(email: string, password: string) {
   assertEquals(answer.status, 200, `${email} could not sign in: ${answer.text}`);
   const body = answer.json();
   return { id: body.user.id as string, access: body.access_token as string, refresh: body.refresh_token as string };
+}
+
+/** Opens the one-time link that setup, add-user or reset-password printed: the
+ *  page it leads to, and the session it opens. */
+export async function openLink(printed: string): Promise<{ link: string; landing: string; session: string }> {
+  const link = /(https?:\/\/\S+\/auth\/v1\/verify\?\S+)/.exec(printed)?.[1];
+  assert(link, `no one-time link was printed: ${hide(printed)}`);
+  const opened = await fetch(link, { redirect: "manual" });
+  await opened.body?.cancel();
+  const landing = opened.headers.get("location") ?? "";
+  const session = new URLSearchParams(landing.split("#")[1]).get("access_token");
+  assert(session, `the link opened no session: it led to ${landing.split("#")[0] || `nothing (${opened.status})`}`);
+  return { link, landing, session };
+}
+
+/** A password set with that session, and a first sign-in with it. */
+export async function setPassword(email: string, session: string): Promise<Account> {
+  const password = `pt-${crypto.randomUUID()}`;
+  const set = await http("/auth/v1/user", { method: "PUT", token: session, json: { password } });
+  assertEquals(set.status, 200, set.text);
+  return { email, password, ...(await signIn(email, password)) };
+}
+
+/** A project with a text in it. Its writing row is made with the project, by a
+ *  trigger; the app saves into it, as here. */
+export async function writeProject(who: Account, name: string, content: string): Promise<string> {
+  const made = await http("/rest/v1/projects?select=id", {
+    token: who.access,
+    headers: { prefer: "return=representation", accept: "application/vnd.pgrst.object+json" },
+    json: { name, user_id: who.id },
+  });
+  assertEquals(made.status, 201, made.text);
+  const project = made.json().id as string;
+  const writing = await http(`/rest/v1/writing_content?project_id=eq.${project}`, {
+    method: "PATCH",
+    token: who.access,
+    headers: { prefer: "return=representation" },
+    json: { content },
+  });
+  assertEquals(writing.status, 200, writing.text);
+  assertEquals(writing.json().length, 1, writing.text);
+  return project;
 }
 
 export async function upload(who: Account, path: string, bytes: Uint8Array<ArrayBuffer>, type: string): Promise<Answer> {

@@ -37,6 +37,7 @@ import {
   type Install,
   install,
   live,
+  openLink,
   pdf,
   PDF_TYPE,
   PLANTED_KEY,
@@ -48,6 +49,7 @@ import {
   secrets,
   service,
   setInstall,
+  setPassword,
   sha256,
   sign,
   signIn,
@@ -55,6 +57,7 @@ import {
   sylou,
   upload,
   waitForFunctions,
+  writeProject,
 } from "./live.ts";
 import { sameFolder } from "../tools/moved.ts";
 
@@ -138,18 +141,8 @@ async function fakeOllamaRequests(): Promise<SeenRequest[]> {
 async function account(email: string): Promise<Account> {
   const made = await sylou("add-user", email);
   assertEquals(made.code, 0, hide(made.out + made.err));
-  const link = /(https?:\/\/\S+\/auth\/v1\/verify\?\S+)/.exec(made.out)?.[1];
-  assert(link, `add-user printed no link: ${hide(made.out)}`);
-
-  const opened = await fetch(link, { redirect: "manual" });
-  await opened.body?.cancel();
-  const landing = opened.headers.get("location") ?? "";
-  assert(
-    landing.startsWith(`${install.base}/auth/set-password#`),
-    `the link led to ${landing.split("#")[0] || `nothing (${opened.status})`}`,
-  );
-  const recovery = new URLSearchParams(landing.split("#")[1]).get("access_token");
-  assert(recovery, "the link opened no session");
+  const { link, landing, session } = await openLink(made.out);
+  assert(landing.startsWith(`${install.base}/auth/set-password#`), `the link led to ${landing.split("#")[0]}`);
 
   // Used once, it is spent.
   const again = await fetch(link, { redirect: "manual" });
@@ -157,14 +150,11 @@ async function account(email: string): Promise<Account> {
   assert(!(again.headers.get("location") ?? "").includes("access_token="), "the one-time link worked twice");
 
   // T23: the sign-in service holds the floor the page asks for.
-  const short = await http("/auth/v1/user", { method: "PUT", token: recovery, json: { password: "fourteen-chars" } });
+  const short = await http("/auth/v1/user", { method: "PUT", token: session, json: { password: "fourteen-chars" } });
   assertEquals(short.status, 422, `a 14-character password: ${short.text}`);
   assertEquals(short.json().error_code, "weak_password", short.text);
 
-  const password = `pt-${crypto.randomUUID()}`;
-  const set = await http("/auth/v1/user", { method: "PUT", token: recovery, json: { password } });
-  assertEquals(set.status, 200, set.text);
-  return { email, password, ...(await signIn(email, password)) };
+  return await setPassword(email, session);
 }
 
 function editorAction(who: Account, project: string, model: string) {
@@ -503,23 +493,7 @@ live("the database: grants, policies, RLS and owners are those of the migrations
 });
 
 live("the database: two users are kept apart through the door (T27)", async () => {
-  const made = await http("/rest/v1/projects?select=id", {
-    token: alice.access,
-    headers: { prefer: "return=representation", accept: "application/vnd.pgrst.object+json" },
-    json: { name: "Kept apart", user_id: alice.id },
-  });
-  assertEquals(made.status, 201, made.text);
-  project = made.json().id;
-  // The project's writing row is made with the project, by a trigger; the
-  // app saves into it, as here.
-  const writing = await http(`/rest/v1/writing_content?project_id=eq.${project}`, {
-    method: "PATCH",
-    token: alice.access,
-    headers: { prefer: "return=representation" },
-    json: { content: `<p>Written before the backup: ${MARKER}</p>` },
-  });
-  assertEquals(writing.status, 200, writing.text);
-  assertEquals(writing.json().length, 1, writing.text);
+  project = await writeProject(alice, "Kept apart", `<p>Written before the backup: ${MARKER}</p>`);
   pdfBytes = pdf(`Sylou package test ${MARKER}`);
   pdfPath = (await importDocument(alice, project, "round-trip.pdf", pdfBytes, PDF_TYPE)).path;
 

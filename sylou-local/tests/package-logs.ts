@@ -1,10 +1,10 @@
-// What a failed package run leaves to read: every container's log, with this
+// What a failed package run leaves to read: every container's log, with each
 // install's secrets taken out first, since what CI keeps can be downloaded by
 // others. A container that stopped badly, or is not healthy, also gets the
 // end of its log as an annotation on the run.
 //
 //   deno run --allow-run=docker --allow-read --allow-write --allow-env \
-//     tests/package-logs.ts <out folder> [<install folder>]
+//     tests/package-logs.ts <out folder> [<install folder>...]
 //   deno run ... tests/package-logs.ts --tail <file> <title> [<install folder>]
 
 import { join } from "https://deno.land/std@0.224.0/path/mod.ts";
@@ -54,8 +54,8 @@ interface Inspected {
   State: { Status: string; Running: boolean; Restarting: boolean; ExitCode: number; Health?: { Status: string } };
 }
 
-async function collect(outDir: string, installDir: string) {
-  const secrets = secretsOf(installDir);
+async function collect(outDir: string, installDirs: string[]) {
+  const secrets = installDirs.flatMap(secretsOf);
   await Deno.mkdir(outDir, { recursive: true });
   const project = Deno.env.get("COMPOSE_PROJECT_NAME") || "sylou";
   const ids = (await run("docker", ["ps", "-aq", "--filter", `label=com.docker.compose.project=${project}`])).out
@@ -86,11 +86,11 @@ if (import.meta.main) {
     const text = await Deno.readTextFile(file).catch(() => "(no output was kept)");
     annotate(title, tail(redact(text, secretsOf(installDir)), 40));
   } else {
-    const [outDir, installDir = "."] = Deno.args;
+    const [outDir, ...installDirs] = Deno.args;
     if (!outDir) {
-      console.error("usage: package-logs.ts <out folder> [<install folder>]");
+      console.error("usage: package-logs.ts <out folder> [<install folder>...]");
       Deno.exit(2);
     }
-    await collect(outDir, installDir);
+    await collect(outDir, installDirs.length > 0 ? installDirs : ["."]);
   }
 }
