@@ -4,7 +4,8 @@ name: Sylou Local weekly rescan
 # day's list of known flaws (T50): a flaw published after a release, in an
 # image people are running. Sylou's own fail on a HIGH or CRITICAL flaw that
 # has a fix (D22), and the answer is a new release, whose build takes the
-# fixed packages. Supabase's and nginx's images are reported only (D20).
+# fixed packages. Supabase's and nginx's images are reported only (D20); what
+# fails for Supabase's is a newer set of them, which a new release takes too.
 # Nothing runs: Grype reads each image from the registry, for each chip
 # family.
 #
@@ -144,8 +145,23 @@ jobs:
             done
           done
 
+      # The comparison comes from the branch this run started on, so that it
+      # can also read a release made before it was written.
+      - name: Check out the comparison
+        if: steps.release.outputs.tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: current
+          sparse-checkout: sylou-local
+          persist-credentials: false
+
+      - name: A newer set from Supabase (T50)
+        if: steps.release.outputs.tag
+        working-directory: current/sylou-local
+        run: deno task supabase-set "$RUNNER_TEMP/release/sylou-local/compose.yaml" "$GITHUB_WORKSPACE/sylou-local/functions/Dockerfile"
+
       - name: The scan's verdict (T50)
-        if: steps.flaws.outcome == 'failure'
+        if: ${{ !cancelled() && steps.flaws.outcome == 'failure' }}
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
