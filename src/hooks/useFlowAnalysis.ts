@@ -1,4 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { estimateTokens, classifyTokenUsage, type TokenEstimation } from "@/lib/estimateTokens";
 import { useUserSettings } from "@/hooks/useUserSettings";
@@ -134,11 +136,20 @@ export interface FlowReport {
   generator_info?: GeneratorInfo | null;
 }
 
-export interface BudgetError {
-  type: "budget";
-  estimated_cost: number;
-  budget_remaining: number;
-  message: string;
+/**
+ * What to tell the user about a failed run. supabase-js gives every error
+ * status the same text of its own; the function's sentence is in the answer,
+ * which it keeps as `context`.
+ */
+async function failureMessage(error: unknown): Promise<string> {
+  if (error instanceof FunctionsFetchError) {
+    return "Sylou did not answer. Check your connection and try again.";
+  }
+  if (error instanceof FunctionsHttpError) {
+    const body: { error?: unknown } | null = await (error.context as Response).json().catch(() => null);
+    if (typeof body?.error === "string" && body.error) return body.error;
+  }
+  return "The analysis could not be completed. Please try again.";
 }
 
 export function useFlowAnalysis(projectId: string | null) {
@@ -146,10 +157,16 @@ export function useFlowAnalysis(projectId: string | null) {
   const [preCheck, setPreCheck] = useState<TokenEstimation | null>(null);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<FlowReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [budgetError, setBudgetError] = useState<BudgetError | null>(null);
   /** Whether a report existed before the user first clicked "Analyze with FLOW" in this session */
   const [hadReportOnMount, setHadReportOnMount] = useState<boolean | null>(null);
+  const currentProjectId = useRef<string | null>(null);
+  const failureToast = useRef<string | number | null>(null);
+
+  const closeFailureToast = useCallback(() => {
+    // Without an id, sonner's dismiss() would close every message on screen.
+    if (failureToast.current !== null) toast.dismiss(failureToast.current);
+    failureToast.current = null;
+  }, []);
 
   /** Load the latest existing flow report for this project */
   const loadLatestReport = useCallback(async () => {
@@ -173,8 +190,13 @@ export function useFlowAnalysis(projectId: string | null) {
 
   // Load report on mount / project change
   useEffect(() => {
+    currentProjectId.current = projectId;
     setHadReportOnMount(null);
     loadLatestReport();
+    return () => {
+      currentProjectId.current = null;
+      closeFailureToast();
+    };
   }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
@@ -182,8 +204,6 @@ export function useFlowAnalysis(projectId: string | null) {
    */
   const runPreCheck = useCallback(async (): Promise<TokenEstimation | null> => {
     if (!projectId) return null;
-    setError(null);
-    setBudgetError(null);
 
     const [writingRes, threadsRes] = await Promise.all([
       supabase
@@ -220,42 +240,33 @@ export function useFlowAnalysis(projectId: string | null) {
   /** Run the actual FLOW analysis via edge function */
   const runAnalysis = useCallback(async () => {
     if (!projectId) return;
+    closeFailureToast();
     setLoading(true);
-    setError(null);
-    setBudgetError(null);
 
     try {
-      const { data, error: fnErr } = await supabase.functions.invoke("analysis", {
+      const { data, error } = await supabase.functions.invoke("analysis", {
         body: { project_id: projectId },
       });
-
-      if (fnErr) {
-        const msg = fnErr.message || "";
-        // Try structured budget error from data
-        if (data?.estimated_cost != null) {
-          setBudgetError({
-            type: "budget",
-            estimated_cost: data.estimated_cost,
-            budget_remaining: data.budget_remaining,
-            message: data.error || msg,
-          });
-          setLoading(false);
-          return;
-        }
-        setError(msg || "Analysis failed");
-        setLoading(false);
-        return;
-      }
+      if (error) throw error;
 
       if (data?.report) {
         setReport(data.report as unknown as FlowReport);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unexpected error");
+      console.error("FLOW analysis failed:", e);
+      const description = await failureMessage(e);
+      if (currentProjectId.current !== projectId) return;
+      // Stays on screen until closed: a run can take minutes, so the user may
+      // be looking elsewhere when it fails.
+      failureToast.current = toast.error("FLOW analysis failed", {
+        description,
+        duration: Infinity,
+        closeButton: true,
+      });
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, closeFailureToast]);
 
   /** Save user feedback (pre or post) */
   const saveFeedback = useCallback(
@@ -323,8 +334,6 @@ export function useFlowAnalysis(projectId: string | null) {
     clearPreCheck,
     loading,
     report,
-    error,
-    budgetError,
     runAnalysis,
     loadLatestReport,
     saveFeedback,
