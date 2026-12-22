@@ -1,6 +1,6 @@
 # Sylou Local: the whole of Sylou on one computer.
 #
-# Supabase's self-hosting recipe (self-hosted/v0.8.6) trimmed to the four
+# Supabase's self-hosting recipe (self-hosted/v0.8.7) trimmed to the four
 # services Sylou uses — database, sign-in, data API, file storage — plus our
 # own gateway, front door, letter box and functions runtime. Studio, pg-meta,
 # Realtime, imgproxy, Supavisor, the analytics service and the connection
@@ -212,7 +212,7 @@ services:
   # -------------------------------------------------------------------------
   auth:
     <<: *service
-    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+    image: supabase/gotrue:v2.200.0@sha256:d802683e59043f37d2e08be01cdbdc496f0003d971b0baff6963060180cc601e
     read_only: true
     tmpfs: [/tmp]
     depends_on:
@@ -237,6 +237,9 @@ services:
       # Without an idle pool, sign-in opens a database connection per query.
       GOTRUE_DB_MAX_POOL_SIZE: "10"
       GOTRUE_DB_MAX_IDLE_POOL_SIZE: "10"
+      # Closed after a second unused: sign-in does not notice when the database
+      # has closed one, after a restart for example, and would fail on it.
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: 1s
       GOTRUE_SITE_URL: http://localhost:${SYLOU_PORT:-8080}
       GOTRUE_URI_ALLOW_LIST: "http://localhost:${SYLOU_PORT:-8080}/**,http://127.0.0.1:${SYLOU_PORT:-8080}/**"
       # Supabase's own example file opens sign-ups, turns phone sign-up on and
@@ -311,7 +314,7 @@ services:
   # -------------------------------------------------------------------------
   storage:
     <<: *service
-    image: supabase/storage-api:v1.98.7@sha256:4d72e2a446855a8c5e9c91b5772b39a28e9f492ef032bb30f2bb9e9749efca6f
+    image: supabase/storage-api:v1.112.8@sha256:7f7f2b14b0e47b30fecc79fc46603f56d411c930a474109429c68b7da5ed4ba4
     read_only: true
     tmpfs: [/tmp]
     depends_on:

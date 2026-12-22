@@ -51,7 +51,7 @@ of sylou-functions, above.
 
 The database start-up scripts in sylou-local/db/ began as the corresponding
 files in Supabase's self-hosting recipe (github.com/supabase/supabase, the
-docker/volumes/db folder, tag self-hosted/v0.8.6), which is licensed under the
+docker/volumes/db folder, tag self-hosted/v0.8.7), which is licensed under the
 Apache License, Version 2.0:
 
     Copyright (c) Supabase, Inc.
@@ -71,8 +71,8 @@ Apache License, Version 2.0:
 They have been changed for Sylou: each database role is given its own random
 password, read from a file instead of an environment variable, and the signing
 secret is no longer written into the database. The scripts Sylou does not use
-(webhooks.sql, _supabase.sql, logs.sql, pooler.sql, realtime.sql) are not
-included.
+(webhooks.sql, _supabase.sql, logs.sql, pooler.sql, privileges.sql,
+realtime.sql) are not included.
 
 The full text of the Apache License, Version 2.0, is beside the scripts, in
 db/LICENSE-Apache-2.0.txt (sylou-local/db/ in a clone of the repository).

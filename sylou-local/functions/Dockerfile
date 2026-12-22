@@ -38,7 +38,7 @@ RUN deno run --allow-read --allow-write=/licenses /collect.mjs \
 # ---------------------------------------------------------------------------
 # Stage 2: turn each function into one bundle
 # ---------------------------------------------------------------------------
-FROM supabase/edge-runtime:v1.79.2@sha256:24e7dcf98a5da18ee8bbb2f7ed9de8852bdc482a276d07a4a28312fc12b91deb AS bundle
+FROM supabase/edge-runtime:v1.82.0@sha256:fbb04a1cd39e603ea1fd9da2277dd5ce45368ee069ded446a9e6601ee955ee22 AS bundle
 
 # The sources, exactly as hosted Sylou deploys them.
 COPY supabase/functions /src
@@ -67,7 +67,7 @@ RUN mkdir -p /out \
 # ---------------------------------------------------------------------------
 # Stage 3: the runtime, with the bundles and our router
 # ---------------------------------------------------------------------------
-FROM supabase/edge-runtime:v1.79.2@sha256:24e7dcf98a5da18ee8bbb2f7ed9de8852bdc482a276d07a4a28312fc12b91deb
+FROM supabase/edge-runtime:v1.82.0@sha256:fbb04a1cd39e603ea1fd9da2277dd5ce45368ee069ded446a9e6601ee955ee22
 
 COPY --from=bundle /out /home/deno/eszip
 # The router keeps its place in the repository, beside the one shared file
