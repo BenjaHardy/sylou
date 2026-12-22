@@ -389,7 +389,7 @@ part of the shipped application.
 
 ### BSD-2-Clause (8)
 
-- entities@8.1.0
+- entities@9.0.0
 - eslint-scope@9.1.2
 - espree@11.2.0
 - esrecurse@4.3.0
@@ -609,7 +609,7 @@ part of the shipped application.
 - optionator@0.9.4
 - p-limit@3.1.0
 - p-locate@5.0.0
-- parse5@8.0.1
+- parse5@8.1.1
 - path-exists@4.0.0
 - path-key@3.1.1
 - pathe@2.0.3

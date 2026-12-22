@@ -57,7 +57,7 @@ services:
   # -------------------------------------------------------------------------
   entry:
     <<: *service
-    image: nginx/nginx-unprivileged:stable-alpine@sha256:6d0c064fead7c19190cfaefb10a39281936be40cf2420da36596c74b4ebd82fd
+    image: nginx/nginx-unprivileged:stable-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d
     read_only: true
     tmpfs: [/tmp]
     depends_on:
@@ -491,7 +491,7 @@ services:
   # -------------------------------------------------------------------------
   relay:
     <<: *service
-    image: nginx/nginx-unprivileged:stable-alpine@sha256:6d0c064fead7c19190cfaefb10a39281936be40cf2420da36596c74b4ebd82fd
+    image: nginx/nginx-unprivileged:stable-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d
     profiles: [local-only]
     read_only: true
     tmpfs: [/tmp]

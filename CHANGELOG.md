@@ -2,7 +2,9 @@
 
 Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends with an **Upgrading** note for self-hosters.
 
-## [Unreleased]
+## [0.8.1] - 2026-12-22
+
+A patch release for Sylou Local, with security updates in its images.
 
 ### Sylou Local
 - `sylou start` and `sylou update` work after the install's folder was
@@ -12,6 +14,22 @@ Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends w
   another folder.
 - `sylou update` starts the database before its backup, so it also works on
   an install that was stopped.
+
+### Security
+- Sylou Local's images are rebuilt with the latest Alpine and Debian security
+  updates, among them busybox and Debian's login and passwd.
+- nginx, the web server in front of the app, is updated to 1.30.9.
+- No open dependency advisories: Vite 8.4.4, semver 6.3.2 and parse5 8.1.1,
+  used only to build and test the app, are updated.
+
+### Upgrading
+From 0.8.0:
+
+- Sylou Local: as the guide describes, under
+  [Updates](docs/setup-local.md#updates).
+- A self-hosted instance (Supabase and a static host): deploy the frontend as
+  usual. No migration, no edge function to deploy and no new secret. If you
+  set `SYLOU_VERSION`, set it to `v0.8.1`.
 
 ## [0.8.0] - 2026-12-14
 
@@ -240,7 +258,7 @@ and web search, the FLOW analysis scoring four pillars and assigning one of
 16 collaboration styles, shareable FLOW reports, and the Supabase + Vercel
 self-hosting path. Code under AGPL-3.0, FLOW methodology under CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/BenjaHardy/sylou/compare/v0.8.0...HEAD
+[0.8.1]: https://github.com/BenjaHardy/sylou/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/BenjaHardy/sylou/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BenjaHardy/sylou/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BenjaHardy/sylou/compare/v0.5.0...v0.6.0

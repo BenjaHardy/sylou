@@ -23,7 +23,7 @@ RUN npx vite build --mode package
 # The licence files of the packages the app is built from, for /licenses.
 RUN node sylou-local/licenses/collect.mjs npm package-lock.json /app /licenses/third-party
 
-FROM nginx/nginx-unprivileged:stable-alpine@sha256:6d0c064fead7c19190cfaefb10a39281936be40cf2420da36596c74b4ebd82fd
+FROM nginx/nginx-unprivileged:stable-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d
 # The image's own example server is not included by our nginx.conf; removing
 # it keeps the start-up scripts from finding anything to edit.
 USER root
