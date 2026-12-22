@@ -156,6 +156,7 @@ update("the door and the functions answer, and the same account signs in", async
 
 update("the text is the same, and the PDF byte for byte (T49)", async () => {
   const writing = await http(`/rest/v1/writing_content?project_id=eq.${project}&select=content`, { token: alice.access });
+  assertEquals(writing.status, 200, writing.text);
   assertEquals(writing.json(), [{ content: TEXT }]);
   const file = await http(`/storage/v1/object/imports/${documentPath}`, { token: alice.access });
   assertEquals(file.status, 200, `the PDF is gone: ${file.text.slice(0, 200)}`);

@@ -213,6 +213,10 @@ export async function http(
     body,
     redirect: "manual",
     signal: AbortSignal.timeout(120_000),
+  }).catch((error: Error) => {
+    // "fetch failed" alone says nothing; what failed is in its cause.
+    const cause = error.cause instanceof Error ? `: ${error.cause.message}` : "";
+    throw new Error(`no answer to ${path}: ${error.message}${cause}`);
   });
   const bytes = new Uint8Array(await response.arrayBuffer());
   const text = new TextDecoder().decode(bytes);
