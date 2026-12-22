@@ -125,6 +125,14 @@ jobs:
       # Each image is built on its own chip family's runner, no emulation
       # (D24), and loaded under the tag the settings below name. Provenance
       # and SBOMs are made when release.yml publishes, not here.
+      # Taken back in the next commit. A fresh install passes this migration;
+      # an install that holds a project does not.
+      - name: BROKEN ON PURPOSE (arm64) - a migration that stops where a project exists
+        if: matrix.arch == 'arm64'
+        run: |
+          echo "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM public.projects) THEN RAISE EXCEPTION 'broken on purpose'; END IF; END \$\$;" \
+            > supabase/migrations/20991231000000_broken_on_purpose.sql
+
       - name: Build the web image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -318,6 +326,21 @@ jobs:
           sha256sum -c SHA256SUMS
           echo "zip=$PWD/$zip" >> "$GITHUB_OUTPUT"
 
+      # Taken back in the next commit. The letter box as v0.8.0-rc.6 shipped
+      # it: it looks the door's address up once, when it starts.
+      - name: BROKEN ON PURPOSE (amd64) - the installed release gets rc.6's letter box
+        if: matrix.arch == 'amd64'
+        env:
+          ZIP: ${{ steps.published.outputs.zip }}
+        run: |
+          cd "$RUNNER_TEMP/update"
+          unzip -q "$ZIP" -d broken
+          sed -i -e '/resolver/d' -e '/set \$door/d' -e 's/proxy_pass \$door;/proxy_pass web:8080;/' broken/sylou-local/entry.conf
+          grep 'proxy_pass web:8080;' broken/sylou-local/entry.conf
+          rm "$ZIP"
+          cd broken
+          zip -q -r -X "$ZIP" sylou-local
+
       # The package release.yml would make from these images, under a version
       # no release will have. Only their address differs: this runner's own
       # registry.
@@ -341,6 +364,10 @@ jobs:
           if [ "$(grep -c "image: $registry/" "$package/sylou-local/compose.yaml")" != 6 ]; then
             echo "::error title=The package under test::its six images of ours should come from this runner's registry"
             exit 1
+          fi
+          # Taken back in the next commit: `sylou update` as rc.6 shipped it.
+          if [ "$(uname -m)" = x86_64 ]; then
+            sed -i '/--force-recreate entry/d' "$package/sylou-local/sylou"
           fi
           cd "$package"
           zip -q -r -X sylou-local.zip sylou-local
