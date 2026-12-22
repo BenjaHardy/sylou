@@ -8,7 +8,7 @@ This document tracks how Sylou configures each LLM model across the four main ed
 - A temperature, effort, or thinking value is changed in `_temperatures.ts` or `_thinking.ts`
 - Observed model behavior changes (e.g., a model's response quality changes after a provider update)
 
-**Last updated:** November 2026
+**Last updated:** December 2026
 
 ---
 
@@ -90,7 +90,7 @@ Conversational responses. The below thinking / effort is the default, and can be
 **Rationale for Chat settings:**
 
 - Temperature at provider default: 1.0 for Claude Sonnet and DeepSeek, 0.7 for Mistral; allows natural variation for conversational warmth.
-- max_tokens 4000, 24000 for reasoning models: same logic as FLOW.
+- max_tokens 4000, 24000 for reasoning models: see [Output limits](#output-limits-max_tokens).
 - Streams send an SSE keep-alive comment every 15 s for their whole life.
 - NB: Chat uses 5-minutes prompt caching for token cost efficiency (more details below). 
 
@@ -190,6 +190,21 @@ The max_tokens ceiling follows the choice: the reasoning ceiling applies wheneve
 
 ---
 
+### Output limits (max_tokens)
+
+Every call to a model comes with a limit on how much it can write: the max_tokens values in the tables above. It is a ceiling, not a target. A model stops once its answer is complete, so a limit costs nothing until it is reached. The limits are a safety net for two things:
+
+- **Cost.** Output is the most expensive part of a call, and the limit stops a model that loops or overthinks from running up the bill.
+- **Time.** The host ends a function after a while, whether or not the model has finished: after 150 s on Supabase's Free plan, and 400 s on Pro and above ([Supabase's limits](https://supabase.com/docs/guides/functions/limits)). FLOW ends earlier, at 145 s.
+
+A model's thinking counts toward the same limit as its answer, so reasoning models get a higher one (24,000 tokens instead of 4,000 for a chat reply). When a model spends the whole limit on thinking, there is no answer; a lower reasoning level then helps more than a higher limit.
+
+To change a limit, edit `OUTPUT_BUDGETS` (see [Where to find these settings in code](#where-to-find-these-settings-in-code)), then redeploy the edge functions. Keep the time in mind before raising one: in our tests, Opus 5.5 at Max took 227 s to write 24,000 tokens, which is already too long for the Free plan.
+
+In [Sylou Local](setup-local.md), the code is inside the images, so you first need to [build them yourself](setup-local.md#checking-the-images). After that, `sylou update <backup folder>` builds them again each time you change the code.
+
+---
+
 ### Prompt caching
 
 Chat calls ask the provider to cache the prompt prefix, so that the next call that re-sends it (the tool loop's check calls within the same request, and the next turn of a lively exchange) reads it at the cache price instead of the full input price. Outputs are unaffected: the cache is the provider's own intermediate computation for the same bytes, and a changed byte simply misses.
@@ -238,6 +253,13 @@ Settings applied to every local model:
 - Token counts come from Ollama (`stream_options.include_usage`); local tokens do not count toward the monthly budget.
 - Prompts are estimated at 3 bytes of text per token, plus 8 tokens per message, with 256 tokens of the window kept free (used when determining the available token budget).
 
+**Letting a local model think.** If you'd like your local models to think before they answer, change two functions in `supabase/functions/_shared/`, then rebuild as described in [Output limits](#output-limits-max_tokens):
+
+1. In `ollamaBody` (`_ollama.ts`), replace `"none"` with a level your model accepts, such as `"low"` or `"high"`.
+2. In `resolveMaxTokens` (`_thinking.ts`), add `if (modelId.startsWith("ollama/")) return budget.reasoning;` as the first line. Without the higher limit, a model can spend all of it on thinking and never answer.
+
+This applies to every call to a local model, summaries included, and works best with a large context window. Replies take longer, and these time limits still apply: 300 s for the model to start writing, or for its whole answer when tools are offered (`OLLAMA_LLM_TIMEOUT_MS` in `_llm.ts`); 60 s for a conversation-memory refresh (`MEMORY_TIMEOUT_MS` in `_conversation_memory.ts`); and 600 s for a whole request in Sylou Local (`workerTimeoutMs` in `sylou-local/functions/main.ts`).
+
 Conversation memory (`localMemoryProfile`; chat, Ask and Propose), against the cloud values: a refresh every 20 uncovered messages from a window of 16,384 tokens, or every 10 below that window (cloud: 50); verbatim messages covering the 5 most recent messages before the latest summary (cloud: 20) + the subsequent ones; a stored summary of at most an eighth of the window and 12,000 characters (cloud: 12,000).
 
 Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`): every cloud provider counts as not configured, whatever keys are set, and web search is off. A call to a cloud model is refused.
@@ -253,7 +275,7 @@ Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`)
 | Claude thinking + effort per function × model | `supabase/functions/_shared/_thinking.ts`     | Tables: `*_THINKING`, `*_EFFORT`.                                                                 |
 | Mistral reasoning_effort per function × model | `supabase/functions/_shared/_thinking.ts`     | Tables: `*_MISTRAL_EFFORT` (FLOW, CHAT, EDITOR, CONTEXT, SUMMARY).                                                                       |
 | Reasoning-supported Mistral models            | `supabase/functions/_shared/_thinking.ts`     | `MISTRAL_REASONING_MODELS` set.                                                                   |
-| max_tokens ceilings (plain / reasoning pairs) | `supabase/functions/_shared/_models.ts`       | `OUTPUT_BUDGETS`; `resolveMaxTokens()` in `_thinking.ts` picks the member that applies.           |
+| max_tokens ceilings (plain / reasoning pairs) | `supabase/functions/_shared/_models.ts`       | `OUTPUT_BUDGETS`; `resolveMaxTokens()` in `_thinking.ts` picks the member that applies. If you change the one for editor actions, change `src/lib/editor-limits.ts` too: the selection window uses it to warn about long selections. |
 | User-selectable reasoning (chat, Ask/Propose) | `supabase/functions/_shared/_thinking.ts`     | `CHAT_REASONING_OPTIONS`, `resolveReasoning()`; UI mirror `CHAT_REASONING_OPTIONS` in `src/lib/models.ts`. |
 | Anthropic models without temperature          | `supabase/functions/_shared/_temperatures.ts` | `NO_TEMPERATURE_MODELS` set.                                                                      |
 | Claude thinking rules per model               | `supabase/functions/_shared/_models.ts`       | `CLAUDE_ALWAYS_THINKING` (thinking cannot be turned off; forced on by `resolveThinking`), `CLAUDE_THINKING_OFF_BETWEEN_TOOLS` ("off" is sent as `between_tools`). |
