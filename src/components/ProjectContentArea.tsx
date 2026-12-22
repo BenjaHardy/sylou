@@ -170,8 +170,6 @@ export function ProjectContentArea({ project, onFlowLoadingChange, onFlushRef }:
     clearPreCheck,
     loading: flowLoading,
     report: flowReport,
-    error: flowError,
-    budgetError,
     runAnalysis,
     saveFeedback,
     saveUserAssessment,
@@ -399,14 +397,6 @@ export function ProjectContentArea({ project, onFlowLoadingChange, onFlushRef }:
         <div className="h-10 border-b border-border flex items-center justify-between px-4 shrink-0 bg-[hsl(var(--ethos-surface))] print:hidden">
           <span className="text-sm font-medium text-foreground truncate max-w-[200px]">{project.name}</span>
           <div className="flex items-center gap-2">
-            {flowError && (
-              <span className="text-xs text-destructive truncate max-w-[200px]">{flowError}</span>
-            )}
-            {budgetError && (
-              <span className="text-xs text-destructive truncate max-w-[260px]">
-                Budget: ~{budgetError.estimated_cost.toLocaleString()} needed, {budgetError.budget_remaining.toLocaleString()} remaining
-              </span>
-            )}
             <Button
               variant={showLiveProvenance ? "secondary" : "ghost"}
               size="sm"
