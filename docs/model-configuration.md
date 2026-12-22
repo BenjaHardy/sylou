@@ -192,14 +192,14 @@ The max_tokens ceiling follows the choice: the reasoning ceiling applies wheneve
 
 ### Output limits (max_tokens)
 
-Every call to a model comes with a limit on how much it can write: the max_tokens values in the tables above. It is a ceiling, not a target. A model stops once its answer is complete, so a limit costs nothing until it is reached. The limits are a safety net for two things:
+Every call to a model comes with a pre-set output limit: the max_tokens values in the tables above. It is a ceiling, so these limits are a safety net for two things:
 
 - **Cost.** Output is the most expensive part of a call, and the limit stops a model that loops or overthinks from running up the bill.
 - **Time.** The host ends a function after a while, whether or not the model has finished: after 150 s on Supabase's Free plan, and 400 s on Pro and above ([Supabase's limits](https://supabase.com/docs/guides/functions/limits)). FLOW ends earlier, at 145 s.
 
 A model's thinking counts toward the same limit as its answer, so reasoning models get a higher one (24,000 tokens instead of 4,000 for a chat reply). When a model spends the whole limit on thinking, there is no answer; a lower reasoning level then helps more than a higher limit.
 
-To change a limit, edit `OUTPUT_BUDGETS` (see [Where to find these settings in code](#where-to-find-these-settings-in-code)), then redeploy the edge functions. Keep the time in mind before raising one: in our tests, Opus 5.5 at Max took 227 s to write 24,000 tokens, which is already too long for the Free plan.
+To change a limit, edit `OUTPUT_BUDGETS` (see [Where to find these settings in code](#where-to-find-these-settings-in-code)), then redeploy the edge functions. Keep the time in mind before raising one: in our tests, Opus 5.5 at Max took 227 s to write 24,000 tokens for a demanding request, which is already too long for the Free plan.
 
 In [Sylou Local](setup-local.md), the code is inside the images, so you first need to [build them yourself](setup-local.md#checking-the-images). After that, `sylou update <backup folder>` builds them again each time you change the code.
 
@@ -229,7 +229,7 @@ Turning it off: drop the `cache` option from the chat call sites in `chat/index.
 
 ## Local models (Ollama, Beta)
 
-An user can list models served by their own [Ollama](https://ollama.com) server with two settings (see `supabase/functions/.env.example`): `OLLAMA_URL`, the server's address as the functions reach it (with Docker Desktop, `http://host.docker.internal:11434`), and `OLLAMA_MODELS`, the model names as `ollama list` shows them, comma-separated. In Sylou Local, both go in `config/settings.env` ([setup-local.md](setup-local.md)). Unset, nothing changes. Each listed model is offered as `ollama/<name>` in the chat picker, in a group of its own with its window and whether it can use tools (the `config` function lists them to signed-in users only). Of note: FLOW analysis is currently not allowed with local models, and thus the FLOW picker doesn't list them.
+A user can list models served by their own [Ollama](https://ollama.com) server with two settings (see `supabase/functions/.env.example`): `OLLAMA_URL`, the server's address as the functions reach it (with Docker Desktop, `http://host.docker.internal:11434`), and `OLLAMA_MODELS`, the model names as `ollama list` shows them, comma-separated. In Sylou Local, both go in `config/settings.env` ([setup-local.md](setup-local.md)). Unset, nothing changes. Each listed model is offered as `ollama/<name>` in the chat picker, in a group of its own with its window and whether it can use tools (the `config` function lists them to signed-in users only). Of note: FLOW analysis is currently not allowed with local models, and thus the FLOW picker doesn't list them.
 
 Before every call, Sylou asks Ollama about the model (`/api/show`) and refuses it when:
 
@@ -253,16 +253,16 @@ Settings applied to every local model:
 - Token counts come from Ollama (`stream_options.include_usage`); local tokens do not count toward the monthly budget.
 - Prompts are estimated at 3 bytes of text per token, plus 8 tokens per message, with 256 tokens of the window kept free (used when determining the available token budget).
 
-**Letting a local model think.** If you'd like your local models to think before they answer, change two functions in `supabase/functions/_shared/`, then rebuild as described in [Output limits](#output-limits-max_tokens):
+Conversation memory (`localMemoryProfile`; chat, Ask and Propose), against the cloud values: a refresh every 20 uncovered messages from a window of 16,384 tokens, or every 10 below that window (cloud: 50); verbatim messages covering the 5 most recent messages before the latest summary (cloud: 20) + the subsequent ones; a stored summary of at most an eighth of the window and 12,000 characters (cloud: 12,000).
+
+Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`): every cloud provider counts as not configured, whatever keys are set, and web search is off. A call to a cloud model is refused.
+
+**Allowing thinking with local models.** If you'd like your local models to think before they answer, change two functions in `supabase/functions/_shared/`, then rebuild as described in [Output limits](#output-limits-max_tokens):
 
 1. In `ollamaBody` (`_ollama.ts`), replace `"none"` with a level your model accepts, such as `"low"` or `"high"`.
 2. In `resolveMaxTokens` (`_thinking.ts`), add `if (modelId.startsWith("ollama/")) return budget.reasoning;` as the first line. Without the higher limit, a model can spend all of it on thinking and never answer.
 
 This applies to every call to a local model, summaries included, and works best with a large context window. Replies take longer, and these time limits still apply: 300 s for the model to start writing, or for its whole answer when tools are offered (`OLLAMA_LLM_TIMEOUT_MS` in `_llm.ts`); 60 s for a conversation-memory refresh (`MEMORY_TIMEOUT_MS` in `_conversation_memory.ts`); and 600 s for a whole request in Sylou Local (`workerTimeoutMs` in `sylou-local/functions/main.ts`).
-
-Conversation memory (`localMemoryProfile`; chat, Ask and Propose), against the cloud values: a refresh every 20 uncovered messages from a window of 16,384 tokens, or every 10 below that window (cloud: 50); verbatim messages covering the 5 most recent messages before the latest summary (cloud: 20) + the subsequent ones; a stored summary of at most an eighth of the window and 12,000 characters (cloud: 12,000).
-
-Local-only mode (`SYLOU_LOCAL_ONLY`, set by Sylou Local's `sylou local-only on`): every cloud provider counts as not configured, whatever keys are set, and web search is off. A call to a cloud model is refused.
 
 ---
 
