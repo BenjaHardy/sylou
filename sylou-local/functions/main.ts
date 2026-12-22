@@ -209,10 +209,6 @@ Deno.serve(async (req: Request) => {
     return await worker.fetch(req);
   } catch (error) {
     console.error(`router: ${name}:`, error);
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("idle timeout")) {
-      return json(504, { error: "Request idle timeout reached" });
-    }
     return json(500, { error: "Function failed (see logs)" });
   }
 });
