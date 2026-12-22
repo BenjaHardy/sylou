@@ -40,8 +40,10 @@ dist-ssr
 bun.lockb
 bun.lock
 
-# Claude Code local tooling (session state, launch configs, worktrees)
+# Claude Code / Mistral Vibe local tooling (session state, launch configs, worktrees)
 .claude/
+.vibe/
+/AGENTS.md
 
 # A Sylou Local install's own folder: its settings and, above all, its
 # secrets, made by `sylou setup`. An install is never part of the repository.
