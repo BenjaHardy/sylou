@@ -151,6 +151,18 @@ describe("ChatPanel", () => {
     expect(screen.getByText("Summary body")).toBeInTheDocument();
   });
 
+  it("a reply cut off at the output limit says so under its text; the others do not", () => {
+    h.chat.messages = [
+      msg({ id: "m-1", role: "assistant", content: "A complete reply." }),
+      msg({ id: "m-2", role: "assistant", content: "A reply that sto", cut_off: true }),
+    ];
+    renderPanel();
+
+    const [complete, cutOff] = screen.getAllByRole("article", { name: "AI assistant message" });
+    expect(within(complete).queryByRole("status")).not.toBeInTheDocument();
+    expect(within(cutOff).getByRole("status")).toHaveTextContent(/this reply is incomplete/);
+  });
+
   it("images in an assistant reply become links the reader opens, never <img>; an address the markdown renderer rejects stays plain text", () => {
     h.chat.messages = [
       msg({

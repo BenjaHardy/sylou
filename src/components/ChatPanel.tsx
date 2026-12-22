@@ -247,6 +247,14 @@ function ChatBubble({ message, bookmark, onCreateBookmark, onUpdateBookmark, onD
           ) : (
             <AssistantMarkdown content={message.content} />
           )}
+          {message.cut_off && (
+            <p
+              role="status"
+              className="mt-2 px-2 py-1.5 rounded-md border border-border bg-background text-xs text-muted-foreground select-none"
+            >
+              The AI stopped at its output limit, so this reply is incomplete. Send “continue” to get the rest.
+            </p>
+          )}
 
           <span
             className={`block text-[10px] mt-1.5 ${

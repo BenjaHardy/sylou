@@ -290,7 +290,11 @@ export function anthropicStreamedReply(deltas: string[], stopReason: string): Re
 
 /** A non-streamed reply: text, or tool calls. */
 export function jsonReply(
-  message: { content?: string; toolCalls?: { id: string; name: string; arguments: Record<string, unknown> }[] },
+  message: {
+    content?: string;
+    toolCalls?: { id: string; name: string; arguments: Record<string, unknown> }[];
+    finish?: string;
+  },
 ): Response {
   const toolCalls = message.toolCalls?.map((tc) => ({
     id: tc.id,
@@ -300,7 +304,7 @@ export function jsonReply(
   return Response.json({
     choices: [{
       message: { role: "assistant", content: message.content ?? "", ...(toolCalls ? { tool_calls: toolCalls } : {}) },
-      finish_reason: toolCalls ? "tool_calls" : "stop",
+      finish_reason: message.finish ?? (toolCalls ? "tool_calls" : "stop"),
     }],
   });
 }

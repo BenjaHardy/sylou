@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.5";
 import {
   callLLM, providerFor, providerConfigured, normaliseResponse, extractProviderError, cleanLLMContent,
-  fallbackReplyText, isProviderTimeout, PROVIDER_TIMEOUT_MESSAGE, type CacheHint, type LLMMessage, type LLMTool,
+  fallbackReplyText, isCutOffReply, isProviderTimeout, PROVIDER_TIMEOUT_MESSAGE, type CacheHint, type LLMMessage, type LLMTool,
 } from "../_shared/_llm.ts";
 import { makeSSEHelpers, relayProviderStream, replayTokenBurst } from "../_shared/_sse.ts";
 import { CHAT_TEMPERATURE, resolveTemperature } from "../_shared/_temperatures.ts";
@@ -286,10 +286,14 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
 
     const { sseEvent, createSSEResponse, keepAlive } = makeSSEHelpers(corsHeaders);
 
-    // The `done` event of a persisted exchange: the rows and the remaining
-    // budget, or the persistence warning.
+    // The `done` event of a persisted exchange: the rows, whether the reply
+    // was cut off at the output limit and the remaining budget, or the
+    // persistence warning.
     type PersistResult = Awaited<ReturnType<typeof persistChatExchange>>;
-    const doneEvent = (r: Pick<PersistResult, "insertedUser" | "insertedAssistant" | "persistenceFailed" | "newTotal">) =>
+    const doneEvent = (
+      r: Pick<PersistResult, "insertedUser" | "insertedAssistant" | "persistenceFailed" | "newTotal">,
+      truncated = false,
+    ) =>
       sseEvent(
         r.persistenceFailed
           ? { done: true, error: "Messages may not have been saved." }
@@ -297,6 +301,7 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
             done: true,
             user_message: r.insertedUser,
             assistant_message: r.insertedAssistant,
+            truncated,
             budget_remaining: profile.monthly_token_budget === null ? null : profile.monthly_token_budget - r.newTotal,
           },
       );
@@ -405,7 +410,10 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
 
               // Failed message writes take the same path a thrown persistence
               // error does — never report success over missing rows.
-              controller.enqueue(doneEvent({ insertedUser, insertedAssistant, persistenceFailed, newTotal }));
+              controller.enqueue(doneEvent(
+                { insertedUser, insertedAssistant, persistenceFailed, newTotal },
+                isCutOffReply(responseText, norm1.stopReason),
+              ));
 
               // conversation-memory: refresh in the tail, after `done` is
               // sent — the user never waits on it, and the stream-first
@@ -514,6 +522,7 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
               console.warn("[stream] Call #2 returned no text", { stop_reason: call2.stopReason, ...call2.stats });
             }
             totalOutputChars += fullResponse.length;
+            const responseText = fullResponse || fallbackReplyText(call2.stopReason);
 
             const {
               insertedUser,
@@ -522,14 +531,17 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
               newTotal,
             } = await persistChatExchange(
               persistCtx,
-              fullResponse || fallbackReplyText(call2.stopReason),
+              responseText,
               totalInputChars,
               totalOutputChars,
               { documentsReferenced, webSearchesPerformed },
             );
 
             try {
-              controller.enqueue(doneEvent({ insertedUser, insertedAssistant, persistenceFailed, newTotal }));
+              controller.enqueue(doneEvent(
+                { insertedUser, insertedAssistant, persistenceFailed, newTotal },
+                isCutOffReply(responseText, call2.stopReason),
+              ));
             } catch { /* client gone */ }
 
             // conversation-memory: refresh in the tail, after `done` is
@@ -619,6 +631,7 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
             0
           );
           const outputChars = fullResponse.length;
+          const responseText = fullResponse || fallbackReplyText(relay.stopReason);
           const {
             insertedUser,
             insertedAssistant,
@@ -626,13 +639,16 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
             newTotal,
           } = await persistChatExchange(
             persistCtx,
-            fullResponse || fallbackReplyText(relay.stopReason),
+            responseText,
             inputChars,
             outputChars,
           );
 
           try {
-            controller.enqueue(doneEvent({ insertedUser, insertedAssistant, persistenceFailed, newTotal }));
+            controller.enqueue(doneEvent(
+              { insertedUser, insertedAssistant, persistenceFailed, newTotal },
+              isCutOffReply(responseText, relay.stopReason),
+            ));
           } catch { /* client gone */ }
 
           console.log("[stream] flush() completed — persistence done");

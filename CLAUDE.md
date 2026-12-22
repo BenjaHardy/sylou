@@ -447,10 +447,12 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   ending the stream (the chat bubble and the selection window show that
   text; a stream that ends with no event at all, the host's time limit
   typically, shows `STREAM_CUT_OFF_MESSAGE`). Phase
-  events + the budget/`done` payloads are load-bearing for the UI. The editor-action and context-prompt `done`
+  events + the budget/`done` payloads are load-bearing for the UI. The chat, editor-action and context-prompt `done`
   payloads carry `truncated: true` when the provider stopped at max_tokens
   (`onStop` on `readProviderStream`, `isTruncatedStop` in `_llm.ts`); the
-  selection window warns before Accept. They carry `refused: true` on a
+  selection window warns before Accept, and the chat shows a notice under a
+  chat or Ask reply (`isCutOffReply`; kept in the page only, so it reaches
+  neither FLOW nor the model). The last two carry `refused: true` on a
   provider safety refusal (`isRefusalStop`); the window then shows the
   message as a notice and offers only Reject. Chat answers a provider
   timeout (Call #1, a loop check call, or a streamed call before its first
