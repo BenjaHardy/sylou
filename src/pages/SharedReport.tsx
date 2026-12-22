@@ -275,7 +275,7 @@ export default function SharedReport() {
           </div>
           {/* Tab Switcher */}
           {visibleTabsCount > 1 && (
-            <div className="flex items-center justify-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               {reportAvailable && (
                 <Button
                   variant={activeTab === "report" ? "default" : "outline"}

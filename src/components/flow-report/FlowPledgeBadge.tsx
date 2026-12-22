@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import sylouLogo from "@/assets/sylou-logo.png";
+import { getBorderlinePillars } from "@/lib/flow-work-profiles";
 
 const LOGO_H = 39;
 const LOGO_W = Math.round((644 / 554) * LOGO_H);
@@ -221,6 +222,7 @@ function drawRadar(
 function drawProfile(
   ctx: CanvasRenderingContext2D,
   profile: NonNullable<FlowPledgeBadgeProps["profile"]>,
+  borderline: boolean,
 ) {
   // Left content area excludes the QR on the right.
   const leftAreaW = QR_X - 12;
@@ -238,6 +240,12 @@ function drawProfile(
   ctx.fillStyle = "#1a1a2e";
   ctx.font = "bold 14px system-ui, sans-serif";
   ctx.fillText(profile.name, cx, y);
+
+  if (borderline) {
+    ctx.fillStyle = "#6b7280";
+    ctx.font = "italic 9px system-ui, sans-serif";
+    ctx.fillText("Borderline: may change on a re-run", cx, y + 14);
+  }
 }
 
 function draw(
@@ -251,7 +259,8 @@ function draw(
   ctx.scale(dpr, dpr);
   drawCommonChrome(ctx, props.certificateId, logoImg, props.generatorInfo, props.assessmentSource ?? "ai");
   if (props.variant === "profile" && props.profile) {
-    drawProfile(ctx, props.profile);
+    // A self-assessment is the user's own choice: another run does not change it.
+    drawProfile(ctx, props.profile, props.assessmentSource !== "user" && getBorderlinePillars(props.scores).length > 0);
   } else {
     drawRadar(ctx, props.scores);
   }

@@ -40,12 +40,14 @@ import { extractUserAssessment, extractFeedbackScores, formatReasoningDisclosure
 import { ProfileTabContent } from "@/components/flow-report/ProfileTabContent";
 import { WritingSnapshotTab } from "@/components/flow-report/WritingSnapshotTab";
 import { KeyUserContributions } from "@/components/flow-report/KeyUserContributions";
+import { OlderSharedReports } from "@/components/flow-report/OlderSharedReports";
 import { getFlowProfile } from "@/lib/flow-work-profiles";
 
 import type {
   FlowReport,
   FlowFeedback,
   FlowUserAssessment,
+  ShareSettings,
 } from "@/hooks/useFlowAnalysis";
 
 interface Props {
@@ -55,6 +57,8 @@ interface Props {
   onBack: () => void;
   onSaveFeedback: (type: "pre" | "post", feedback: FlowFeedback) => void;
   onSaveAssessment: (assessment: FlowUserAssessment) => void;
+  /** Without settings: creates the share link. */
+  onSaveShare: (settings?: ShareSettings) => Promise<void>;
   showPreAnalysis: boolean;
 }
 
@@ -65,6 +69,7 @@ export function FlowReportView({
   onBack,
   onSaveFeedback,
   onSaveAssessment,
+  onSaveShare,
   showPreAnalysis,
 }: Props) {
   const [preFeedbackViewed, setPreFeedbackViewed] = useState(false);
@@ -74,14 +79,16 @@ export function FlowReportView({
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  // Sharing state
+  // Sharing: read from the report, never copied into state here. A copy was
+  // lost when the report was closed, and the page then offered a new link in
+  // place of the one already handed out.
+  const shareToken = report?.share_token ?? null;
+  const certificateId = report?.certificate_id ?? null;
+  const shareEnabled = report?.share_enabled ?? false;
+  const shareIncludeFeedback = report?.share_include_feedback ?? false;
+  const shareIncludeReplay = report?.share_include_replay ?? false;
   const [sharing, setSharing] = useState(false);
-  const [shareToken, setShareToken] = useState<string | null>(report?.share_token ?? null);
-  const [certificateId, setCertificateId] = useState<string | null>(report?.certificate_id ?? null);
-  const [shareEnabled, setShareEnabled] = useState<boolean>(report?.share_enabled ?? false);
   const [copied, setCopied] = useState(false);
-  const [shareIncludeFeedback, setShareIncludeFeedback] = useState<boolean>(report?.share_include_feedback ?? false);
-  const [shareIncludeReplay, setShareIncludeReplay] = useState<boolean>(report?.share_include_replay ?? false);
 
   // Badge source — purely client-side, session-scoped. Defaults to "ai";
   // the toggle above the badges is the sole control to switch to "user".
@@ -90,17 +97,6 @@ export function FlowReportView({
   // Replay state
   const [replaySnapshot, setReplaySnapshot] = useState<ReplayEvent[] | null>(null);
   const [loadingReplay, setLoadingReplay] = useState(false);
-
-  // Sync sharing state when report changes
-  useEffect(() => {
-    if (report) {
-      setShareToken(report.share_token ?? null);
-      setCertificateId(report.certificate_id ?? null);
-      setShareEnabled(report.share_enabled ?? false);
-      setShareIncludeFeedback(report.share_include_feedback ?? false);
-      setShareIncludeReplay(report.share_include_replay ?? false);
-    }
-  }, [report?.id, report?.share_token, report?.share_enabled, report?.certificate_id, report?.share_include_feedback]);
 
   useEffect(() => {
     if (!showHighlighted) return;
@@ -122,39 +118,10 @@ export function FlowReportView({
 
   const showPreFeedback = showPreAnalysis && report ? !report.user_feedback_pre && !preFeedbackViewed : false;
 
-  // Share handlers
-  const handleShare = async () => {
-    if (!report) return;
+  const saveShare = async (settings?: ShareSettings) => {
     setSharing(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("share-report", {
-        body: { report_id: report.id },
-      });
-      if (error) throw error;
-      setShareToken(data.share_token);
-      setCertificateId(data.certificate_id);
-      setShareEnabled(true);
-    } catch (err) {
-      console.error("Failed to share report:", err);
-    } finally {
-      setSharing(false);
-    }
-  };
-
-  const handleToggleShare = async (enabled: boolean) => {
-    if (!report) return;
-    setSharing(true);
-    try {
-      const { error } = await supabase.functions.invoke("share-report", {
-        body: { report_id: report.id, action: "toggle", share_enabled: enabled },
-      });
-      if (error) throw error;
-      setShareEnabled(enabled);
-    } catch (err) {
-      console.error("Failed to toggle sharing:", err);
-    } finally {
-      setSharing(false);
-    }
+    await onSaveShare(settings);
+    setSharing(false);
   };
 
   const shareUrl = shareToken ? `${PUBLIC_SITE_URL}/report/${shareToken}` : "";
@@ -169,22 +136,10 @@ export function FlowReportView({
    * "Include self-assessment" share option ON (server-persisted) since the
    * badge derives from that data and the viewer needs context.
    * The same handler powers both the initial dialog and the in-panel toggle. */
-  const applyBadgeSource = useCallback(
-    async (source: "ai" | "user") => {
-      setBadgeSource(source);
-      if (source === "user" && report && !shareIncludeFeedback) {
-        setShareIncludeFeedback(true);
-        try {
-          await supabase.functions.invoke("share-report", {
-            body: { report_id: report.id, action: "toggle", share_include_feedback: true },
-          });
-        } catch (err) {
-          console.error("Failed to force-include self-assessment:", err);
-        }
-      }
-    },
-    [report, shareIncludeFeedback],
-  );
+  const applyBadgeSource = (source: "ai" | "user") => {
+    setBadgeSource(source);
+    if (source === "user" && !shareIncludeFeedback) saveShare({ share_include_feedback: true });
+  };
 
   const handleLoadReplay = useCallback(async () => {
     if (!report) return;
@@ -330,7 +285,7 @@ export function FlowReportView({
             <img src={sylouLogo} alt="Sylou" className="h-12" />
           </div>
           {/* Tab Switcher */}
-          <div className="flex items-center justify-center gap-1">
+          <div className="flex flex-wrap items-center justify-center gap-1">
             <Button
               variant={activeTab === "report" ? "default" : "outline"}
               size="sm"
@@ -466,7 +421,7 @@ export function FlowReportView({
                       </span>
                       <Switch
                         checked={shareEnabled}
-                        onCheckedChange={handleToggleShare}
+                        onCheckedChange={(enabled) => saveShare({ share_enabled: enabled })}
                         disabled={sharing}
                       />
                     </div>
@@ -475,7 +430,7 @@ export function FlowReportView({
                       variant="outline"
                       size="sm"
                       className="gap-1.5 text-xs"
-                      onClick={handleShare}
+                      onClick={() => saveShare()}
                       disabled={sharing}
                     >
                       {sharing ? (
@@ -514,20 +469,8 @@ export function FlowReportView({
                       <Checkbox
                         id="share-include-feedback"
                         checked={shareIncludeFeedback}
-                        disabled={badgeSource === "user"}
-                        onCheckedChange={async (checked) => {
-                          if (badgeSource === "user") return;
-                          const val = checked === true;
-                          setShareIncludeFeedback(val);
-                          try {
-                            await supabase.functions.invoke("share-report", {
-                              body: { report_id: report.id, action: "toggle", share_include_feedback: val },
-                            });
-                          } catch (err) {
-                            console.error("Failed to update feedback visibility:", err);
-                            setShareIncludeFeedback(!val);
-                          }
-                        }}
+                        disabled={sharing || badgeSource === "user"}
+                        onCheckedChange={(checked) => saveShare({ share_include_feedback: checked === true })}
                       />
                       <label
                         htmlFor="share-include-feedback"
@@ -545,18 +488,8 @@ export function FlowReportView({
                       <Checkbox
                         id="share-include-replay"
                         checked={shareIncludeReplay}
-                        onCheckedChange={async (checked) => {
-                          const val = checked === true;
-                          setShareIncludeReplay(val);
-                          try {
-                            await supabase.functions.invoke("share-report", {
-                              body: { report_id: report.id, action: "toggle", share_include_replay: val },
-                            });
-                          } catch (err) {
-                            console.error("Failed to update replay visibility:", err);
-                            setShareIncludeReplay(!val);
-                          }
-                        }}
+                        disabled={sharing}
+                        onCheckedChange={(checked) => saveShare({ share_include_replay: checked === true })}
                       />
                       <label htmlFor="share-include-replay" className="text-xs text-muted-foreground cursor-pointer">
                         Include project replay (writing history + full chat messages) in shared report
@@ -657,6 +590,8 @@ export function FlowReportView({
 
                   </div>
                 )}
+
+                <OlderSharedReports projectId={report.project_id} currentReportId={report.id} />
               </div>
 
               {/* Info Section */}

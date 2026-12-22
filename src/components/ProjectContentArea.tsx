@@ -173,6 +173,7 @@ export function ProjectContentArea({ project, onFlowLoadingChange, onFlushRef }:
     runAnalysis,
     saveFeedback,
     saveUserAssessment,
+    saveShare,
     isFirstAnalysis,
   } = useFlowAnalysis(project?.id ?? null);
 
@@ -328,6 +329,7 @@ export function ProjectContentArea({ project, onFlowLoadingChange, onFlushRef }:
                 onBack={handleCloseFlowReport}
                 onSaveFeedback={() => {}}
                 onSaveAssessment={() => {}}
+                onSaveShare={async () => {}}
                 showPreAnalysis={false}
               />
             </Suspense>
@@ -342,6 +344,7 @@ export function ProjectContentArea({ project, onFlowLoadingChange, onFlushRef }:
                 onBack={handleCloseFlowReport}
                 onSaveFeedback={saveFeedback}
                 onSaveAssessment={saveUserAssessment}
+                onSaveShare={saveShare}
                 showPreAnalysis={isCurrentRunFirst}
               />
             </Suspense>
