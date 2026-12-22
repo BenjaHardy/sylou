@@ -24,7 +24,11 @@
     "lock:functions": "rm -f functions/deno.lock && deno cache --config=functions/deno.json --node-modules-dir=none --lock=functions/deno.lock ../supabase/functions/*/index.ts",
     // The packages that lockfile names, as a CycloneDX SBOM on standard
     // output, for the image scanner (D27).
-    "sbom:functions": "deno run --allow-read=functions/deno.lock tools/functions-sbom.ts functions/deno.lock"
+    "sbom:functions": "deno run --allow-read=functions/deno.lock tools/functions-sbom.ts functions/deno.lock",
+    // Whether Supabase has published a newer self-hosting set than the one
+    // this recipe uses (T50). To run before a release; every week, rescan.yml
+    // asks it about the newest one.
+    "supabase-set": "deno run --allow-read --allow-run=git --allow-net=raw.githubusercontent.com --allow-env=GITHUB_ACTIONS tests/supabase-set.ts"
   },
   "lint": {
     "rules": {

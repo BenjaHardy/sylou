@@ -515,7 +515,9 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   (Dependabot's monthly group) or the Supabase snapshot in
   `sylou-local/compose.yaml` (by hand, all of its images together) — merges
   only with `package.yml` green on both chip families: it is the one check
-  that starts the package from those images.
+  that starts the package from those images. A newer Supabase snapshot turns
+  the weekly `rescan.yml` red until a release takes it; before a release,
+  `deno task supabase-set` (from `sylou-local/`) says whether there is one.
 - No role checks anywhere — there is no role system; don't add ad-hoc ones
   against profile rows or client storage `(not yet implemented)`.
 - No new backend server code — Edge Functions only. The one exception is the
