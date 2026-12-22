@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getFlowProfile, getProfileCode } from "../flow-work-profiles";
+import { getBorderlinePillars, getFlowProfile, getProfileCode } from "../flow-work-profiles";
 
 describe("getFlowProfile", () => {
   it("returns The Architect for all pillars above threshold", () => {
@@ -38,5 +38,12 @@ describe("getFlowProfile", () => {
 describe("getProfileCode", () => {
   it("builds correct code string", () => {
     expect(getProfileCode({ find: 3.0, lead: 1.0, organize: 4.0, write: null })).toBe("F-O-");
+  });
+});
+
+describe("getBorderlinePillars", () => {
+  it("returns the pillars at 2.5 or 3.0 only", () => {
+    expect(getBorderlinePillars({ find: 2.5, lead: 2.0, organize: 3.5, write: 3.0 })).toEqual(["find", "write"]);
+    expect(getBorderlinePillars({ find: null, lead: 0.0, organize: 5.0, write: 2.0 })).toEqual([]);
   });
 });

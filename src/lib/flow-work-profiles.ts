@@ -153,3 +153,13 @@ export function getFlowProfile(scores: PillarScores): FlowProfile {
   const code = getProfileCode(scores);
   return profileMap.get(code)!;
 }
+
+/** The pillars whose AI score sits right at the threshold above. The AI scores
+ *  in half-points, so one step up or down on another run changes the letter,
+ *  and the style with it. */
+export function getBorderlinePillars(scores: PillarScores): (keyof PillarScores)[] {
+  return (["find", "lead", "organize", "write"] as const).filter((key) => {
+    const score = scores[key];
+    return score !== null && score >= 2.5 && score <= 3;
+  });
+}

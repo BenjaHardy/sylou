@@ -491,7 +491,9 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
 - FLOW methodology, FLOW prompt, FLOW scoring (4 pillars, 0.0–5.0) and the
   16 four-character work-style codes — product decisions, not
   implementation details. Style code = each pillar's score thresholded at
-  ≥3.0 (`flow-work-profiles.ts`); the 6 display bands live in `flowBands.ts`
+  ≥3.0 (`flow-work-profiles.ts`); an AI score of 2.5 or 3.0 is flagged as
+  borderline beside the style and on its badge (`getBorderlinePillars`), a
+  self-assessment never is. The 6 display bands live in `flowBands.ts`
   (UI shows the band label, never the raw number).
 
 ## 8. Review checklist for PRs

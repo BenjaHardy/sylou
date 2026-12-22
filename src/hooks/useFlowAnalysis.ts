@@ -152,6 +152,27 @@ async function failureMessage(error: unknown): Promise<string> {
   return "The analysis could not be completed. Please try again.";
 }
 
+/** The share settings the report page can change. */
+export type ShareSettings = Partial<
+  Pick<FlowReport, "share_enabled" | "share_include_feedback" | "share_include_replay">
+>;
+
+/**
+ * Saves a report's share settings or, without any, creates its share link.
+ * Gives back what is saved now; a failure is shown to the user and gives null.
+ */
+export async function saveSharing(reportId: string, settings?: ShareSettings): Promise<Partial<FlowReport> | null> {
+  const { data, error } = await supabase.functions.invoke("share-report", {
+    body: settings ? { report_id: reportId, action: "toggle", ...settings } : { report_id: reportId },
+  });
+  if (error) {
+    console.error("Failed to change sharing:", error);
+    toast.error("Sharing could not be changed. Please try again.");
+    return null;
+  }
+  return settings ?? { share_token: data.share_token, certificate_id: data.certificate_id, share_enabled: true };
+}
+
 export function useFlowAnalysis(projectId: string | null) {
   const { settings } = useUserSettings();
   const [preCheck, setPreCheck] = useState<TokenEstimation | null>(null);
@@ -323,6 +344,17 @@ export function useFlowAnalysis(projectId: string | null) {
     [report]
   );
 
+  /** Save the report's share settings, or create its share link */
+  const saveShare = useCallback(
+    async (settings?: ShareSettings) => {
+      if (!report) return;
+      const saved = await saveSharing(report.id, settings);
+      // The answer can arrive after a switch to another project.
+      if (saved) setReport((prev) => (prev?.id === report.id ? { ...prev, ...saved } : prev));
+    },
+    [report]
+  );
+
   const clearPreCheck = useCallback(() => setPreCheck(null), []);
 
   /** Whether the pre-analysis feedback should be offered (first-ever analysis, no prior report) */
@@ -338,6 +370,7 @@ export function useFlowAnalysis(projectId: string | null) {
     loadLatestReport,
     saveFeedback,
     saveUserAssessment,
+    saveShare,
     isFirstAnalysis,
   };
 }

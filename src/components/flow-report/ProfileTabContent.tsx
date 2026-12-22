@@ -6,7 +6,9 @@ import { FlowInfoSection } from "@/components/flow-report/FlowInfoSection";
 import { SelfAssessmentDisplay } from "@/components/flow-report/SelfAssessmentDisplay";
 import { TokenUsageSection } from "@/components/flow-report/TokenUsageSection";
 import { ProjectActivitySection } from "@/components/flow-report/ProjectActivitySection";
-import { getFlowProfile } from "@/lib/flow-work-profiles";
+import { PILLAR_LABELS } from "@/components/flow-report/shared-utils";
+import { getBandLabel } from "@/lib/flowBands";
+import { getBorderlinePillars, getFlowProfile } from "@/lib/flow-work-profiles";
 import type { FlowFeedback, FlowUserAssessment, FlowReport } from "@/hooks/useFlowAnalysis";
 
 type ProfileSource = "ai" | "pre" | "post";
@@ -56,6 +58,12 @@ export function ProfileTabContent({
   const postProfile = postFeedbackScores ? getFlowProfile(postFeedbackScores) : null;
 
   const hasAlternatives = !!preProfile || !!postProfile;
+
+  // "Find", "Find and Write", "Find, Lead and Write"
+  const borderlinePillars = getBorderlinePillars(aiScores)
+    .map((key) => PILLAR_LABELS[key].full.split(" — ")[0])
+    .join(", ")
+    .replace(/, (?=[^,]*$)/, " and ");
 
   let activeProfile = aiProfile;
   let activeScores = aiScores;
@@ -122,6 +130,15 @@ export function ProfileTabContent({
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground text-center">
             Your Collaboration Style ({SOURCE_LABELS[source]})
           </h3>
+          {borderlinePillars && (
+            <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+              <span>
+                Borderline: the AI's assessment of {borderlinePillars} is right at the line between “{getBandLabel(2.5)}”
+                and “{getBandLabel(3)}”, so this style may change if FLOW is run again.
+              </span>
+            </div>
+          )}
           <FlowWorkProfile profile={activeProfile} scores={activeScores} />
         </section>
       ) : (

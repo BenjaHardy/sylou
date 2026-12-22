@@ -2,12 +2,15 @@
 // every error status one text of its own ("Edge Function returned a non-2xx
 // status code") and no data: the function's sentence has to be read from the
 // answer it keeps. The real client runs here against pretend answers, and the
-// tests read the message where the user does, on screen.
+// tests read the message where the user does, on screen. The last test pins
+// that a share answer reaches only the report it was asked for (what sharing
+// shows is pinned in FlowReportView.test.tsx).
 import { act, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const server = vi.hoisted(() => ({
   analysis: (): Promise<Response> => Promise.reject(new TypeError("Failed to fetch")),
+  share: (): Promise<Response> => Promise.reject(new TypeError("Failed to fetch")),
   reports: [] as Array<{ id: string }>,
 }));
 
@@ -17,10 +20,11 @@ vi.mock("@/integrations/supabase/client", async () => {
     supabase: createClient("https://project.supabase.co", "test-key", {
       auth: { persistSession: false, autoRefreshToken: false },
       global: {
-        fetch: (url) =>
-          String(url).endsWith("/functions/v1/analysis")
-            ? server.analysis()
-            : Promise.resolve(Response.json(server.reports)),
+        fetch: (url) => {
+          if (String(url).endsWith("/functions/v1/analysis")) return server.analysis();
+          if (String(url).endsWith("/functions/v1/share-report")) return server.share();
+          return Promise.resolve(Response.json(server.reports));
+        },
       },
     }),
   };
@@ -140,5 +144,29 @@ describe("useFlowAnalysis: a run that fails", () => {
     rerender({ id: null });
     await settle();
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+  });
+});
+
+describe("useFlowAnalysis: sharing", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it.each([
+    ["the same project", "p-1", { id: "r-1", share_token: "tok-1", certificate_id: "FLOW-1", share_enabled: true }],
+    ["another project, opened meanwhile", "p-2", { id: "r-2" }],
+  ])("an answer that arrives in %s", async (_, id, expected) => {
+    let answerShare = (_: Response) => {};
+    server.share = () => new Promise((resolve) => (answerShare = resolve));
+    server.reports = [{ id: "r-1" }];
+    const { result, rerender } = await openProject();
+    act(() => void result.current.saveShare());
+    await settle();
+
+    if (id !== "p-1") server.reports = [{ id: "r-2" }];
+    rerender({ id });
+    await settle();
+    answerShare(Response.json({ share_token: "tok-1", certificate_id: "FLOW-1" }));
+    await settle();
+    expect(result.current.report).toEqual(expected);
   });
 });
