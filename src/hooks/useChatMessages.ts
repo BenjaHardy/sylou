@@ -14,6 +14,8 @@ export interface ChatMessage {
   concise_mode: boolean | null;
   tutor_mode: boolean | null;
   model_used: string | null;
+  /** Page-only, never stored: the model stopped this reply at its output limit. */
+  cut_off?: boolean;
 }
 
 export function useChatMessages(threadId: string | null) {
@@ -37,6 +39,14 @@ export function useChatMessages(threadId: string | null) {
   // A→B→A ping-pong the returning-A fetch is the newest and wins.
   const fetchSeqRef = useRef(0);
 
+  // Replies the model stopped at its output limit, by id. The flag is not
+  // stored with the message, so every fetch (a thread switch, a decision on
+  // a proposal) puts it back from here, for the page's life.
+  const cutOffIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    for (const m of messages) if (m.cut_off) cutOffIdsRef.current.add(m.id);
+  }, [messages]);
+
   const fetchMessages = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
     if (!threadId) {
@@ -53,7 +63,9 @@ export function useChatMessages(threadId: string | null) {
     if (seq !== fetchSeqRef.current) return; // superseded — discard silently
 
     if (error) console.error("Failed to load messages:", error);
-    setMessages((data as ChatMessage[]) ?? []);
+    setMessages(
+      ((data as ChatMessage[]) ?? []).map((m) => (cutOffIdsRef.current.has(m.id) ? { ...m, cut_off: true } : m)),
+    );
     setLoading(false);
   }, [threadId]);
 
@@ -215,6 +227,9 @@ export function useChatMessages(threadId: string | null) {
               if (evt.budget_remaining != null) {
                 setBudgetRemaining(evt.budget_remaining as number);
               }
+              const reply = evt.assistant_message as ChatMessage | undefined;
+              const assistantMsg = reply && evt.truncated === true ? { ...reply, cut_off: true } : reply;
+              if (assistantMsg?.cut_off) cutOffIdsRef.current.add(assistantMsg.id);
               if (!isActive()) return; // persisted server-side; refetch shows it
               setPhase(null);
               setMessages((prev) => {
@@ -226,7 +241,6 @@ export function useChatMessages(threadId: string | null) {
                 const existingIds = new Set(without.map((m) => m.id));
                 const next = [...without];
                 const userMsg = evt.user_message as ChatMessage | undefined;
-                const assistantMsg = evt.assistant_message as ChatMessage | undefined;
                 if (userMsg && !existingIds.has(userMsg.id)) next.push(userMsg);
                 if (assistantMsg && !existingIds.has(assistantMsg.id)) {
                   next.push(assistantMsg);

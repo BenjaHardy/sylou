@@ -9,6 +9,7 @@ import {
   extractStopReason,
   extractStreamUsage,
   fallbackReplyText,
+  isCutOffReply,
   normaliseUsage,
   isProviderTimeout,
   isRefusalStop,
@@ -594,6 +595,10 @@ Deno.test("fallbackReplyText: explicit messages on a refusal and on a ceiling sp
   assertEquals(fallbackReplyText(undefined), "No response generated.");
   assertEquals(isRefusalStop("refusal"), true);
   assertEquals(isRefusalStop("max_tokens"), false);
+  // Cut off: text that stops at the limit, not the explanation given when there is none.
+  assertEquals(isCutOffReply("The tide", "length"), true);
+  assertEquals(isCutOffReply("The tide", "stop"), false);
+  assertEquals(isCutOffReply(fallbackReplyText("length"), "length"), false);
   assertEquals(isProviderTimeout(new ProviderTimeoutError(120_000, null)), true);
   assertEquals(isProviderTimeout(new Error("boom")), false);
   // The class is the signal, never the wording.

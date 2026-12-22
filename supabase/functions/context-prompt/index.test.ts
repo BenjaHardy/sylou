@@ -572,6 +572,16 @@ Deno.test("a reply cut off at the output limit: done says truncated", async () =
   assertEquals([done?.ai_response, done?.truncated, done?.refused], ["It reads", true, false]);
 });
 
+Deno.test("the whole output limit spent thinking: Ask explains it, not truncated; Propose still says truncated, so Accept asks first", async () => {
+  for (const [action_type, truncated] of [["ask", false], ["propose", true]]) {
+    const { res } = await send(post({ ...ASK, action_type }), {
+      replies: [summaryReply(), streamedReply([], { thinking: true, finish: "length" })],
+    });
+    const done = (await readEvents(res)).at(-1);
+    assertEquals([done?.ai_response, done?.truncated], [fallbackReplyText("length"), truncated]);
+  }
+});
+
 Deno.test("a provider refusal: done says refused, with the refusal notice as the reply", async () => {
   const { res } = await send(post({ ...ASK, model: "claude-sonnet-4-6" }), {
     env: { ANTHROPIC_API_KEY: "anthropic-key" },

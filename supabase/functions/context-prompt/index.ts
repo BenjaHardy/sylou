@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.5";
 import {
   callLLM, providerFor, providerConfigured, normaliseResponse, extractProviderError, cleanLLMContent,
-  fallbackReplyText, isProviderTimeout, isRefusalStop, isTruncatedStop, PROVIDER_TIMEOUT_MESSAGE,
+  fallbackReplyText, isCutOffReply, isProviderTimeout, isRefusalStop, isTruncatedStop, PROVIDER_TIMEOUT_MESSAGE,
   type LLMMessage, type LLMTool,
 } from "../_shared/_llm.ts";
 import { makeSSEHelpers, relayProviderStream, replayTokenBurst } from "../_shared/_sse.ts";
@@ -463,7 +463,9 @@ export const handler = async (req: Request, deps = defaultDeps): Promise<Respons
           : {
             done: true,
             ai_response: aiResponse,
-            truncated: isTruncatedStop(stopReason),
+            // Ask: the chat says the reply is incomplete. Propose: the window
+            // asks before Accept, also when there is no text to accept.
+            truncated: action_type === "ask" ? isCutOffReply(aiResponse, stopReason) : isTruncatedStop(stopReason),
             refused: isRefusalStop(stopReason),
             summary_update: summaryUpdate,
             action_id: r.actionRow?.id ?? null,

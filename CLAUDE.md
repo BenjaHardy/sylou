@@ -397,6 +397,9 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   amd64 and arm64, scans them (Grype), sets the package up with the real
   `./sylou setup` beside a stand-in Ollama (`tests/fake-ollama.ts`) and runs
   them; a failure's container logs are kept as an artifact, secrets taken out.
+  The same job then sets up the newest published release and updates it with
+  the real `./sylou update` (`deno task test:update`) to the images under
+  test, which it downloads from a registry on the runner.
 - Sylou Local release: a `v*` tag runs `release.yml`. It runs `package.yml`
   first (read-only), rebuilds each image from that run's own build cache,
   pushes it to GHCR only if its layers equal the checked image's, signs its
@@ -447,10 +450,12 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   ending the stream (the chat bubble and the selection window show that
   text; a stream that ends with no event at all, the host's time limit
   typically, shows `STREAM_CUT_OFF_MESSAGE`). Phase
-  events + the budget/`done` payloads are load-bearing for the UI. The editor-action and context-prompt `done`
+  events + the budget/`done` payloads are load-bearing for the UI. The chat, editor-action and context-prompt `done`
   payloads carry `truncated: true` when the provider stopped at max_tokens
   (`onStop` on `readProviderStream`, `isTruncatedStop` in `_llm.ts`); the
-  selection window warns before Accept. They carry `refused: true` on a
+  selection window warns before Accept, and the chat shows a notice under a
+  chat or Ask reply (`isCutOffReply`; kept in the page only, so it reaches
+  neither FLOW nor the model). The last two carry `refused: true` on a
   provider safety refusal (`isRefusalStop`); the window then shows the
   message as a notice and offers only Reject. Chat answers a provider
   timeout (Call #1, a loop check call, or a streamed call before its first
@@ -507,15 +512,18 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   there is a row, not a signed token, so a restore would hand an old one
   back. The list is pinned by `sylou-local/tests/data-commands.test.ts`.
 - A new edge function is unreachable in a Sylou Local install until its name
-  is in both route lists — `sylou-local/web/nginx.conf` (the door) and
-  `sylou-local/web/gateway.conf` (the gateway) — and in the bundle loop of
-  `sylou-local/functions/Dockerfile`. Both lists are pinned against the
+  is in four lists: the routes of the door (`sylou-local/web/nginx.conf`) and
+  of the gateway (`sylou-local/web/gateway.conf`), the bundle loop of
+  `sylou-local/functions/Dockerfile`, and `NAMES` in the router
+  (`sylou-local/functions/main.ts`). All four are pinned against the
   repository's function folders by tests.
 - An image bump — a base image in one of Sylou Local's Dockerfiles
   (Dependabot's monthly group) or the Supabase snapshot in
   `sylou-local/compose.yaml` (by hand, all of its images together) — merges
   only with `package.yml` green on both chip families: it is the one check
-  that starts the package from those images.
+  that starts the package from those images. A newer Supabase snapshot turns
+  the weekly `rescan.yml` red until a release takes it; before a release,
+  `deno task supabase-set` (from `sylou-local/`) says whether there is one.
 - No role checks anywhere — there is no role system; don't add ad-hoc ones
   against profile rows or client storage `(not yet implemented)`.
 - No new backend server code — Edge Functions only. The one exception is the
