@@ -6,6 +6,7 @@
 // Run with: deno task test  (from supabase/functions/)
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { DEFAULT_CHAT_MODEL, INPUT_LIMITS } from "../_shared/_models.ts";
+import { fallbackReplyText } from "../_shared/_llm.ts";
 import { estimatePromptTokens } from "../_shared/_fit.ts";
 import { RESULT_CUT_NOTE } from "../_shared/_tool_loop.ts";
 import { LOCAL_ONLY_MODEL_MESSAGE } from "../_shared/_local_only.ts";
@@ -303,6 +304,7 @@ Deno.test("streamed reply: thinking phase, tokens, then done with the rows the s
     done: true,
     user_message: { id: "m-1", ...USER_ROW },
     assistant_message: { id: "m-2", ...ASSISTANT_ROW },
+    truncated: false,
     budget_remaining: 10_000 - 100 - amount,
   });
 });
@@ -412,6 +414,34 @@ Deno.test("tool path: a failed final call ends the stream with an error-carrying
     { done: true, error: "Mistral: Overloaded" },
   ]);
   assertEquals(writes(backend.calls), []);
+});
+
+// ── A reply cut off at the output limit ──────────────────────────────────
+
+const LIMIT = { finish: "length" };
+
+for (
+  const [how, docs, replies] of [
+    ["streamed", [], () => [streamedReply(["Hel"], LIMIT)]],
+    ["tools offered but not used", DOCS, () => [jsonReply({ content: "Hel", ...LIMIT })]],
+    ["after a tool call", DOCS, () => [readDoc(), jsonReply({ content: "" }), streamedReply(["Hel"], LIMIT)]],
+  ] as [string, typeof DOCS, () => Response[]][]
+) {
+  Deno.test(`a reply cut off at the output limit (${how}): done says truncated, no saved row does`, async () => {
+    const { res, backend } = await send(post(ASK), { world: { docs }, replies: replies() });
+    const done = (await readEvents(res)).at(-1);
+    assertEquals([(done?.assistant_message as { content: string }).content, done?.truncated], ["Hel", true]);
+    assert(!JSON.stringify(writes(backend.calls)).includes("truncated"));
+  });
+}
+
+Deno.test("the whole output limit spent thinking: the reply explains it, and is not called truncated", async () => {
+  const { res } = await send(post(ASK), { replies: [streamedReply([], { thinking: true, ...LIMIT })] });
+  const done = (await readEvents(res)).at(-1);
+  assertEquals(
+    [(done?.assistant_message as { content: string }).content, done?.truncated],
+    [fallbackReplyText("length"), false],
+  );
 });
 
 Deno.test("a cloud chat's system prompt: mode, index, favourites, then web search, as before", async () => {

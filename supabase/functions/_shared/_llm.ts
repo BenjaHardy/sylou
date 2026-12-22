@@ -818,6 +818,13 @@ export function fallbackReplyText(stopReason: string | null | undefined): string
   return "No response generated.";
 }
 
+/** True when a delivered reply is model text that stops at the output limit.
+ *  With no text the reply is fallbackReplyText's explanation, which is
+ *  complete as it stands. */
+export function isCutOffReply(reply: string, stopReason: string | null | undefined): boolean {
+  return isTruncatedStop(stopReason) && reply !== fallbackReplyText(stopReason);
+}
+
 /** The error shown when a non-streamed provider call hit callLLM's timeout
  *  (a long think inside a tool round or the writing summary). */
 export const PROVIDER_TIMEOUT_MESSAGE =

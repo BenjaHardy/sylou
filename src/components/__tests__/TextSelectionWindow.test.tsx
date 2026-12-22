@@ -217,6 +217,24 @@ describe("TextSelectionWindow", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
+  it("Ask: a reply cut off at the output limit reaches the chat marked, the other rows unmarked", async () => {
+    const inserted = [
+      { id: "m-1", role: "user", source_type: "ask_prompt" },
+      { id: "m-2", role: "assistant", source_type: "writing_summary" },
+      { id: "m-3", role: "assistant", source_type: "ask_response" },
+    ];
+    fetchMock.mockResolvedValueOnce(sseResponse({ token: "Because" }, { done: true, truncated: true, inserted_messages: inserted }));
+    const { props } = renderWindow();
+
+    fireEvent.click(button("Ask"));
+    fireEvent.change(screen.getByPlaceholderText(/What does this paragraph imply/), { target: { value: "Why?" } });
+    fireEvent.click(button("Submit"));
+
+    await waitFor(() =>
+      expect(props.onAskComplete).toHaveBeenCalledWith([inserted[0], inserted[1], { ...inserted[2], cut_off: true }]),
+    );
+  });
+
   it("Propose: streams into the window; a reply flagged as cut off warns, and Accept asks for confirmation first", async () => {
     const stream = controlledSSE();
     fetchMock.mockResolvedValueOnce(stream.response);

@@ -476,8 +476,11 @@ export function TextSelectionWindow({
             },
             onDone: (evt) => {
               if (actionType === "ask") {
-                // Replace streaming placeholder with final messages
-                const insertedMessages = (evt.inserted_messages as ChatMessage[]) ?? [];
+                // Replace streaming placeholder with final messages; the chat
+                // says so under a reply cut off at the output limit
+                const insertedMessages = ((evt.inserted_messages as ChatMessage[]) ?? []).map((m) =>
+                  evt.truncated === true && m.source_type === "ask_response" ? { ...m, cut_off: true } : m,
+                );
                 if (setMessages) {
                   setMessages((prev) => {
                     const without = prev.filter((m) => m.id !== "streaming-ask");
