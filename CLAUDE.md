@@ -397,6 +397,9 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   amd64 and arm64, scans them (Grype), sets the package up with the real
   `./sylou setup` beside a stand-in Ollama (`tests/fake-ollama.ts`) and runs
   them; a failure's container logs are kept as an artifact, secrets taken out.
+  The same job then sets up the newest published release and updates it with
+  the real `./sylou update` (`deno task test:update`) to the images under
+  test, which it downloads from a registry on the runner.
 - Sylou Local release: a `v*` tag runs `release.yml`. It runs `package.yml`
   first (read-only), rebuilds each image from that run's own build cache,
   pushes it to GHCR only if its layers equal the checked image's, signs its
