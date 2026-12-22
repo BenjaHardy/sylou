@@ -507,9 +507,10 @@ Entry points: `src/main.tsx` → `src/App.tsx` → `src/pages/Index.tsx`
   there is a row, not a signed token, so a restore would hand an old one
   back. The list is pinned by `sylou-local/tests/data-commands.test.ts`.
 - A new edge function is unreachable in a Sylou Local install until its name
-  is in both route lists — `sylou-local/web/nginx.conf` (the door) and
-  `sylou-local/web/gateway.conf` (the gateway) — and in the bundle loop of
-  `sylou-local/functions/Dockerfile`. Both lists are pinned against the
+  is in four lists: the routes of the door (`sylou-local/web/nginx.conf`) and
+  of the gateway (`sylou-local/web/gateway.conf`), the bundle loop of
+  `sylou-local/functions/Dockerfile`, and `NAMES` in the router
+  (`sylou-local/functions/main.ts`). All four are pinned against the
   repository's function folders by tests.
 - An image bump — a base image in one of Sylou Local's Dockerfiles
   (Dependabot's monthly group) or the Supabase snapshot in
