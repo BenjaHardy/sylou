@@ -8,23 +8,19 @@ Clearer messages when a reply is cut off or an analysis fails, more control
 over shared FLOW reports, and security updates for Sylou Local.
 
 ### Chat
-- A chat or Ask reply that stopped at the model's output limit now says that
-  it is incomplete, and how to get the rest.
+- Notification in chat when a reply is stopped at the model's output limit, including note on how to continue.
 
 ### FLOW report
-- An analysis that fails now says why, in a message that stays until you
-  close it. Until now it showed a technical text, cut short, or nothing at
-  all when the project already had a report.
-- The share box lists the project's earlier reports that have a share link,
-  each with its own switch: running FLOW again leaves those links working.
-- A collaboration style that rests on a score right at the threshold is
-  marked as borderline on the report, on its shared page and on the profile
-  badge, because another run may change it.
+- Clearer notification and explanation following FLOW analysis failure.
+- The FLOW Report share box lists the project's earlier reports that have a share link,
+  and allows to unshare them.
+- A collaboration style sitting at the threshold is marked as borderline on the report, on its shared page and on the profile
+  badge.
 - A shared report keeps its link when you close it and open it again. It used
   to offer a new one, which replaced the first and broke the QR code of
   badges already downloaded.
-- A share setting that cannot be saved now says so, and a report with a
-  Replay tab fits a phone's screen.
+- Clearer notification for share setting that cannot be saved. 
+- Adjustment to the FLOW Replay tab to fit on phone screens.
 
 ### Security
 - Sylou Local moves to Supabase's self-hosting set v0.8.7, with security
@@ -39,8 +35,7 @@ over shared FLOW reports, and security updates for Sylou Local.
   the one in the newest release.
 
 ### Docs
-- [docs/model-configuration.md](docs/model-configuration.md) explains the
-  output limits and how to change them.
+- [docs/model-configuration.md](docs/model-configuration.md): clearer explanation around the token output limits and how to change them if desired.
 
 ### Upgrading
 From 0.8.1:
