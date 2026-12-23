@@ -2,6 +2,51 @@
 
 Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends with an **Upgrading** note for self-hosters.
 
+## [0.8.2] - 2026-12-23
+
+Clearer messages when a reply is cut off or an analysis fails, more control
+over shared FLOW reports, and security updates for Sylou Local.
+
+### Chat
+- Notification in chat when a reply is stopped at the model's output limit, including note on how to continue.
+
+### FLOW report
+- Clearer notification and explanation following FLOW analysis failure.
+- The FLOW Report share box lists the project's earlier reports that have a share link,
+  and allows to unshare them.
+- A collaboration style sitting at the threshold is marked as borderline on the report, on its shared page and on the profile
+  badge.
+- A shared report keeps its link when you close it and open it again. It used
+  to offer a new one, which replaced the first and broke the QR code of
+  badges already downloaded.
+- Clearer notification for share setting that cannot be saved. 
+- Adjustment to the FLOW Replay tab to fit on phone screens.
+
+### Security
+- Sylou Local moves to Supabase's self-hosting set v0.8.7, with security
+  fixes for its sign-in and file storage
+  ([Supabase's notes](https://github.com/supabase/supabase/blob/self-hosted/v0.8.7/docker/CHANGELOG.md)).
+- No open dependency advisories.
+
+### Tests and tooling
+- CI installs the newest release of Sylou Local and updates it to each new
+  build with `sylou update`, on both chip families.
+- The weekly scan also fails when Supabase has published a newer set than
+  the one in the newest release.
+
+### Docs
+- [docs/model-configuration.md](docs/model-configuration.md): clearer explanation around the token output limits and how to change them if desired.
+
+### Upgrading
+From 0.8.1:
+
+- Sylou Local: as the guide describes, under
+  [Updates](docs/setup-local.md#updates). It downloads about 700 MB.
+- A self-hosted instance (Supabase and a static host): deploy the edge
+  functions `chat` and `context-prompt`, and the frontend as usual. No
+  migration and no new secret. If you set `SYLOU_VERSION`, set it to
+  `v0.8.2`.
+
 ## [0.8.1] - 2026-12-22
 
 A patch release for Sylou Local, with security updates in its images.
@@ -258,6 +303,7 @@ and web search, the FLOW analysis scoring four pillars and assigning one of
 16 collaboration styles, shareable FLOW reports, and the Supabase + Vercel
 self-hosting path. Code under AGPL-3.0, FLOW methodology under CC BY-SA 4.0.
 
+[0.8.2]: https://github.com/BenjaHardy/sylou/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/BenjaHardy/sylou/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/BenjaHardy/sylou/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BenjaHardy/sylou/compare/v0.6.0...v0.7.0
