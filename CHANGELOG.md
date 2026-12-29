@@ -2,7 +2,7 @@
 
 Notable changes to Sylou, newest first. From v0.7.0 onwards, each version ends with an **Upgrading** note for self-hosters.
 
-## [0.8.2] - 2026-12-23
+## [0.8.2] - 2026-12-29
 
 Clearer messages when a reply is cut off or an analysis fails, more control
 over shared FLOW reports, and security updates for Sylou Local.
@@ -13,7 +13,7 @@ over shared FLOW reports, and security updates for Sylou Local.
 ### FLOW report
 - Clearer notification and explanation following FLOW analysis failure.
 - The FLOW Report share box lists the project's earlier reports that have a share link,
-  and allows to unshare them.
+  and lets you unshare them.
 - A collaboration style sitting at the threshold is marked as borderline on the report, on its shared page and on the profile
   badge.
 - A shared report keeps its link when you close it and open it again. It used
