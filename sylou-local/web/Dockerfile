@@ -14,7 +14,7 @@
 #   docker run --read-only --tmpfs /tmp \
 #     -v ./config/secrets/publishable_key:/run/secrets/publishable_key:ro sylou-web
 
-FROM node:24-trixie-slim@sha256:54f84b4cf8432b21aaffd5d3ce8d41e12cea0d10d33c09d2f3c9879d49d6b446 AS build
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -23,7 +23,7 @@ RUN npx vite build --mode package
 # The licence files of the packages the app is built from, for /licenses.
 RUN node sylou-local/licenses/collect.mjs npm package-lock.json /app /licenses/third-party
 
-FROM nginx/nginx-unprivileged:stable-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d
+FROM nginx/nginx-unprivileged:stable-alpine@sha256:b9d79d7aac95e04034fa9db151ec63d82bf3f9dd5fdeca24407901e1e9ff8509
 # The image's own example server is not included by our nginx.conf; removing
 # it keeps the start-up scripts from finding anything to edit.
 USER root

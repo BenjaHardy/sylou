@@ -20,7 +20,7 @@
 # a change to the functions' imports, write it afresh: `deno task
 # lock:functions` in sylou-local/.
 # ---------------------------------------------------------------------------
-FROM denoland/deno:alpine-2.9.8@sha256:75749604f68aea01d39bead15fd1c86343639e44eb8c58ab051da8a924799d01 AS locked
+FROM denoland/deno:alpine-2.9.10@sha256:680ec22f2d0d183a2eb33bec35370a3177e05eceb71f22795e6b7b881d67ba38 AS locked
 
 COPY supabase/functions /src
 COPY sylou-local/functions/deno.json /src/deno.json
